@@ -102,6 +102,10 @@ pub struct Request {
     /// Optional terminal-only SFT notices; must match the peer config.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub frame_terminal_only: bool,
+    /// Optional lean SFT commits (bit 20); requires terminal-only and must
+    /// match the peer config.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub frame_lean: bool,
 }
 
 /// Who renders the peer's pixels.
@@ -163,6 +167,8 @@ struct PeerConfig {
     frame_transactions: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
     terminal_only: Option<bool>,
+    #[serde(default, deserialize_with = "present_bool")]
+    lean: Option<bool>,
     image: Option<ImageConfig>,
     /// Explicit pixel producer of a matched-benchmark peer. Absent keeps
     /// every historical config: historical CPU peers carry no key, so
@@ -483,6 +489,9 @@ pub fn validate(request: &Request) -> Result<Vec<String>, String> {
     if request.frame_terminal_only && !request.frame_transactions {
         return Err("terminal-only notices require SFT".into());
     }
+    if request.frame_lean && !request.frame_terminal_only {
+        return Err("lean commits require terminal-only notices".into());
+    }
     if request.frame_transactions
         && (request.wire != "files"
             || request.source != ImageSource::OwnedRing
@@ -559,6 +568,9 @@ pub fn validate(request: &Request) -> Result<Vec<String>, String> {
         }
         if request.frame_terminal_only != (peer.terminal_only == Some(true)) {
             return Err("terminal-only notices require paired host/peer permission".into());
+        }
+        if request.frame_lean != (peer.lean == Some(true)) {
+            return Err("lean commits require paired host/peer permission".into());
         }
         if request.frame_transactions != (peer.frame_transactions == Some(true))
             || request.frame_transactions
@@ -719,6 +731,9 @@ pub fn validate(request: &Request) -> Result<Vec<String>, String> {
     }
     if request.frame_terminal_only {
         argv.push("--experimental-native-frame-terminal-only".into());
+    }
+    if request.frame_lean {
+        argv.push("--experimental-native-frame-lean".into());
     }
     if request.retire_on_present {
         argv.push("--experimental-shell-retire-on-present".into());
@@ -894,6 +909,7 @@ pub fn validate_captured_config(
                 .as_ref()
                 .is_none_or(|frame| frame.terminal_only != request.frame_terminal_only)
             || (peer.terminal_only == Some(true)) != request.frame_terminal_only
+            || (peer.lean == Some(true)) != request.frame_lean
             || !metrics.permits.is_empty()
         {
             return Err("captured SFT journal or peer permission missing".into());

@@ -866,6 +866,7 @@ fn prepared_plan(
         retire_on_present: false,
         frame_transactions: false,
         frame_terminal_only: false,
+        frame_lean: false,
         frames: arm.frames,
         mode_millihz: 120_000,
         instrumentation: match arm.measurement {

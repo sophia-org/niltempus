@@ -41,6 +41,7 @@ impl Fixture {
                 retire_on_present: false,
                 frame_transactions: false,
                 frame_terminal_only: false,
+                frame_lean: false,
             },
         };
         // These fixtures are hashed only. None may be executed by validation.
@@ -1711,4 +1712,58 @@ fn terminal_only_requires_paired_sft_permission_and_preserves_ordinary_requests(
         f.put("peer-config", config.to_string().as_bytes(), false);
         assert!(validate(&f.request).is_err());
     }
+}
+
+#[test]
+fn lean_requires_terminal_only_and_paired_peer_permission() {
+    const FLAG: &str = "--experimental-native-frame-lean";
+    let mut f = Fixture::new("lean", "files");
+    f.request.source = xtask::shell_timing::ImageSource::OwnedRing;
+    f.request.frame_transactions = true;
+    f.request.frame_terminal_only = true;
+    f.request.frames = 4;
+    let mut config = serde_json::json!({"wire":"files","source":"owned_ring","producer":"cpu","output":1,
+        "frames":4,"height":24,"hold_msec":60000,"ring_slots":2,"frame_transactions":true,
+        "terminal_only":true});
+    f.put("peer-config", config.to_string().as_bytes(), false);
+    let terminal = validate(&f.request).unwrap();
+    assert!(!terminal.iter().any(|a| a == FLAG));
+    assert!(
+        serde_json::to_value(&f.request)
+            .unwrap()
+            .get("frame_lean")
+            .is_none()
+    );
+    config["lean"] = true.into();
+    f.put("peer-config", config.to_string().as_bytes(), false);
+    assert!(validate(&f.request).is_err());
+    f.request.frame_lean = true;
+    let lean = validate(&f.request).unwrap();
+    assert_eq!(lean.iter().filter(|a| a.as_str() == FLAG).count(), 1);
+    assert_eq!(&lean[..terminal.len()], terminal);
+    // Lean removes no peer-logged event, so a terminal-only capture validates
+    // under lean; only the paired permission must agree.
+    let metrics = xtask::shell_timing::collect_terminal_frame_metrics(
+        include_str!("fixtures/sft/schema8-terminal-h24.ndjson"),
+        4,
+    )
+    .unwrap();
+    xtask::shell_timing_native::validate_captured_config(
+        &metrics,
+        &f.request,
+        config.to_string().as_bytes(),
+    )
+    .unwrap();
+    f.request.frame_lean = false;
+    assert!(
+        xtask::shell_timing_native::validate_captured_config(
+            &metrics,
+            &f.request,
+            config.to_string().as_bytes()
+        )
+        .is_err()
+    );
+    f.request.frame_lean = true;
+    f.request.frame_terminal_only = false;
+    assert!(validate(&f.request).is_err());
 }

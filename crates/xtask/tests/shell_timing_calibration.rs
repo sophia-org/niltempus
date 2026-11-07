@@ -228,6 +228,7 @@ impl World {
             retire_on_present: false,
             frame_transactions: false,
             frame_terminal_only: false,
+            frame_lean: false,
             frames: shape.frames,
             mode_millihz: 120_000,
             instrumentation: shape.instrumentation.into(),

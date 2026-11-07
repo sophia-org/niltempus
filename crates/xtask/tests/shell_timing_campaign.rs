@@ -229,6 +229,7 @@ fn request(arm: &Arm) -> xtask::shell_timing_native::Request {
         retire_on_present: false,
         frame_transactions: false,
         frame_terminal_only: false,
+        frame_lean: false,
     }
 }
 

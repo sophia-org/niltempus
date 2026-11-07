@@ -58,6 +58,7 @@ fn fixture() -> (Descriptor, Request) {
             retire_on_present: false,
             frame_transactions: false,
             frame_terminal_only: false,
+            frame_lean: false,
         },
     )
 }
