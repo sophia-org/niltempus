@@ -73,3 +73,7 @@ timeout) the frame is retained until process exit.
 Both locks were seeded from Lom ae28569's Cargo.lock so the GPU stack matches
 Lom's tested versions. Build:
   cargo-slot niltempus cargo build --release --offline --locked --manifest-path tools/gpu-bar/<historical|dma>/Cargo.toml
+
+The rev10 control-ring qualification uses Rust SDK 24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60.
+The owned-ring CPU panel records the negotiated carrier after its first presented
+frame. The SDK discovers the carrier on the authenticated image channel.

@@ -624,6 +624,12 @@ fn run() -> Result<()> {
             facts.facts_generation,
             generation,
         )?;
+        if generation == 1 && matches!(source, Source::OwnedRing { .. }) {
+            eprintln!(
+                "panel_control_ring revision=10 active={}",
+                wire.client.uses_control_ring()
+            );
+        }
         if capture_profile && source == Source::DmaBuf && matches!(generation, 120 | 2120) {
             let snapshot =
                 canvas::with_gpu(|gpu| gpu.dma_timing().ok_or("DMA timing absent".into()))?;

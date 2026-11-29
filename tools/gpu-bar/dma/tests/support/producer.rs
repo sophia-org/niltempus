@@ -77,7 +77,7 @@ fn direct_fill_cannot_reuse_a_slot_before_its_exact_release() {
     ring.ring_event(event(RingEventKind::RingReady), 2).unwrap();
     let mut first_offer = 0;
     for generation in 1..=2 {
-        let mut slot = ring.acquire_slot(3).unwrap();
+        let mut slot = ring.acquire_slot(4).unwrap();
         assert_eq!(slot.slot(), (generation - 1) as u32);
         fill_cpu(slot.pixels_mut(), generation);
         let (offer, _) = slot
