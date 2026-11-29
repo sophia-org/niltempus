@@ -80,3 +80,5 @@ its span measures only the direct fill callback. It is not GPU evidence.
 Schema-7 journal records and settlement rules are unchanged. A new runner/package
 must pair the requested producer, config and observed receipt; old GPU-only
 postflight rules must not be relaxed silently. No benchmark result is implied.
+
+A rev10 owned-ring run with `"retire_on_present": false` reports successful explicit predecessor retire requests and validated releases in its End record.

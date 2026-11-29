@@ -24,7 +24,7 @@ const JOURNAL_SCHEMA: u8 = 2;
 #[path = "../../historical/src/shell_timing_peer/journal.rs"]
 #[allow(dead_code)] // arm G emits no probe or retained-placement records
 mod journal;
-use journal::{Event, Upload};
+use journal::{Event, RetireCounters, Upload};
 #[path = "../../common/gpu_canvas.rs"]
 mod canvas;
 mod dma_frame;
@@ -60,6 +60,7 @@ impl Source {
 
 #[derive(Debug, PartialEq, Eq)]
 struct Config {
+    report_retirements: bool,
     source: Source,
     producer: Producer,
     capture_profile: bool,
@@ -82,11 +83,16 @@ fn parse_config(text: &str) -> Result<Config> {
     let profiling = object.contains_key("capture_profile");
     let reusing = object.contains_key("dma_reuse");
     let producing = object.contains_key("producer");
+    let report_retirements = object.contains_key("retire_on_present");
+    if report_retirements && (!ring || config["retire_on_present"].as_bool() != Some(false)) {
+        return Err("rev10 owned_ring requires retire_on_present=false".into());
+    }
     let allowed = |k: &str| {
         KEYS.contains(&k)
             || (ring && k == "ring_slots")
             || k == "capture_profile"
             || k == "dma_reuse"
+            || k == "retire_on_present"
             || k == "producer"
     };
     if object.len()
@@ -95,6 +101,7 @@ fn parse_config(text: &str) -> Result<Config> {
             + usize::from(profiling)
             + usize::from(reusing)
             + usize::from(producing)
+            + usize::from(report_retirements)
         || object.keys().any(|k| !allowed(k))
     {
         return Err(
@@ -129,6 +136,7 @@ fn parse_config(text: &str) -> Result<Config> {
         },
     };
     let parsed = Config {
+        report_retirements,
         source,
         producer,
         capture_profile: if profiling {
@@ -450,6 +458,7 @@ fn run() -> Result<()> {
         return Err("configuration too large".into());
     }
     let Config {
+        report_retirements,
         source,
         producer,
         capture_profile,
@@ -574,6 +583,7 @@ fn run() -> Result<()> {
             ring_canvas = Some(canvas::Canvas::new(usize::try_from(length)?));
         }
     }
+    let mut counters = RetireCounters::new();
     let mut timing_start = None;
     let mut timing_end = None;
     for generation in 1..=frames {
@@ -623,6 +633,7 @@ fn run() -> Result<()> {
             output.output,
             facts.facts_generation,
             generation,
+            &mut counters,
         )?;
         if generation == 1 && matches!(source, Source::OwnedRing { .. }) {
             eprintln!(
@@ -645,6 +656,7 @@ fn run() -> Result<()> {
     emit(Event::End {
         offered: frames,
         completed: frames,
+        retire: report_retirements.then_some(counters),
     })?;
     if capture_profile && source == Source::DmaBuf {
         let record = if dma_reuse {
@@ -753,6 +765,7 @@ fn present(
     output: ContentOutputId,
     facts_generation: u64,
     generation: u64,
+    counters: &mut RetireCounters,
 ) -> Result<()> {
     let resource = resource_for_frame(generation);
     let demand_time = clock_usec();
@@ -883,12 +896,14 @@ fn present(
                 resource: old,
             })],
         )?;
+        counters.explicit_retires_sent += 1;
         let ShellContentRecord::ResourceReleased(released) = wire.receive()? else {
             return Err("missing retired resource release".into());
         };
         if released.grant != grant || released.resource != old || released.reason != 0 {
             return Err("wrong retired resource release".into());
         }
+        counters.predecessor_releases_received += 1;
     }
     Ok(())
 }

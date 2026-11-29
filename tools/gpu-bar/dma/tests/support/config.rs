@@ -90,3 +90,12 @@ fn cpu_is_explicit_and_only_the_plain_owned_ring_path() {
         assert!(parse_config(&bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn rev10_only_accepts_explicit_retirement_for_the_owned_ring() {
+    assert!(!parse_config(RING).unwrap().report_retirements);
+    let explicit = RING.replace('}', r#","retire_on_present":false}"#);
+    assert!(parse_config(&explicit).unwrap().report_retirements);
+    assert!(parse_config(&explicit.replace("false", "true")).is_err());
+    assert!(parse_config(&DMA.replace('}', r#","retire_on_present":false}"#)).is_err());
+}
