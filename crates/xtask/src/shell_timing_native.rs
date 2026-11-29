@@ -131,9 +131,20 @@ struct Plan {
     argv: Vec<String>,
 }
 
+#[derive(Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum ControlRing {
+    #[default]
+    Socket,
+    Batch,
+    Conditional,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PeerConfig {
+    #[serde(default)]
+    control_ring: ControlRing,
     wire: String,
     #[serde(default)]
     source: ImageSource,
@@ -568,6 +579,13 @@ pub fn validate(request: &Request) -> Result<Vec<String>, String> {
         }
         if request.frame_terminal_only != (peer.terminal_only == Some(true)) {
             return Err("terminal-only notices require paired host/peer permission".into());
+        }
+        if peer.control_ring != ControlRing::Socket
+            && (peer.source != ImageSource::OwnedRing
+                || peer.wire != "files"
+                || request.frame_transactions)
+        {
+            return Err("shared control ring requires the revision-10 owned-ring panel".into());
         }
         if request.frame_lean != (peer.lean == Some(true)) {
             return Err("lean commits require paired host/peer permission".into());
