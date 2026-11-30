@@ -137,11 +137,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1792602088,
-        "narHash": "sha256-72k6AsiaD3xvABp7ocYmwQJx+zUJJ8mZ6/Z0YZm55nY=",
+        "lastModified": 1795990173,
+        "narHash": "sha256-sDRZONm3io4EcZLp3tkVZoZgWPrV/CY3Wz6pOX3rbLw=",
         "owner": "sophia-org",
         "repo": "lom",
-        "rev": "27b64c5c79e2186895178ff05cbbaac63e15c322",
+        "rev": "677e0b7f1e6d6e5a5f94701b9ae6061cc4ca7c0b",
         "type": "github"
       },
       "original": {
@@ -306,11 +306,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1793743141,
-        "narHash": "sha256-dqD5cerp3y3ZIn4CCv1yJ2K+r4u0hkiSs8CL+Vv0CK0=",
+        "lastModified": 1795991166,
+        "narHash": "sha256-dbmtuoV7m4PqF8QikVMppgJvxTi6Q1CCKwyr55qHUDY=",
         "owner": "sophia-org",
         "repo": "sophia",
-        "rev": "8d694554c7de562e7ba726f152d47606abf581af",
+        "rev": "353606275ce9d93ba15e17a1caf51bf2f4153e80",
         "type": "github"
       },
       "original": {
