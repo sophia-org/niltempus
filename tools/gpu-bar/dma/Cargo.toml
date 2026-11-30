@@ -16,8 +16,8 @@ rustix = { version = "1.1", default-features = false, features = ["std", "time"]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sophia-shell-gpu = { git = "https://github.com/sophia-org/lom", rev = "dcb1eb88cb1e386ed3d3f1f22400de37174e88ea" }
-sophia-shell-protocol = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60" }
-sophia-shell-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60" }
-sophia-launch-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60" }
-sophia-9p-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60" }
-sophia-image-producer = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "24a733bc4b6fb922a2423fd6cdd83e7b7f3c8c60" }
+sophia-shell-protocol = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3" }
+sophia-shell-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3" }
+sophia-launch-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3" }
+sophia-9p-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3" }
+sophia-image-producer = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3" }
