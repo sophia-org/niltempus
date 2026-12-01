@@ -306,11 +306,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1796005242,
-        "narHash": "sha256-cmpBwxj+131P9qAlXh+jQJi/d3IDi540JeADTpOm49k=",
+        "lastModified": 1796137327,
+        "narHash": "sha256-wKbYf1RN1l4sSqAFzjtEOoUaTUsz4Q4VwTPsgXIMcnA=",
         "owner": "sophia-org",
         "repo": "sophia",
-        "rev": "16089a43319950c8109d6415b9c42144af9274f3",
+        "rev": "8952303ecf3c80ddd20789a84e1bb3902ff0038c",
         "type": "github"
       },
       "original": {
