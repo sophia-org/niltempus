@@ -308,10 +308,11 @@
       "locked": {
         "lastModified": 1796137327,
         "narHash": "sha256-wKbYf1RN1l4sSqAFzjtEOoUaTUsz4Q4VwTPsgXIMcnA=",
-        "owner": "sophia-org",
-        "repo": "sophia",
+        "ref": "fix/t067-application-cursor",
         "rev": "8952303ecf3c80ddd20789a84e1bb3902ff0038c",
-        "type": "github"
+        "revCount": 5916,
+        "type": "git",
+        "url": "file:///home/niltempus/dev/sophia"
       },
       "original": {
         "owner": "sophia-org",
