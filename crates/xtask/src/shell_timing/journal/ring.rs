@@ -29,6 +29,8 @@ pub struct CopyTiming {
     pub resource_id: u64,
     pub resource_generation: u64,
     pub fill_start_usec: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offer_queued_usec: Option<u64>,
     /// Peer's absolute schedule for paced journals; fill start is observed work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due_usec: Option<u64>,
@@ -68,6 +70,7 @@ pub(super) enum Event {
         slot: u64,
         slot_generation: Option<u64>,
         fill_start_usec: u64,
+        offer_queued_usec: Option<u64>,
         #[serde(default)]
         due_usec: Option<u64>,
     },
@@ -130,41 +133,46 @@ fn copy(
     } = expect;
     let expected_slot = (number - 1) % slots;
     let expected_generation = number.checked_mul(2).ok_or("ring generation overflow")?;
-    let (upload, slot, slot_generation, fill_start_usec, due_usec) = match next(lines, schema)? {
-        Event::RingOffer {
-            upload,
-            offer,
-            slot: s,
-            slot_generation: g,
-            fill_start_usec,
-            due_usec,
-        } if offer == number
-            && s < slots
-            && if schema == 5 {
-                s == expected_slot && g == Some(expected_generation)
-            } else {
-                g.is_none()
+    let (upload, slot, slot_generation, fill_start_usec, offer_queued_usec, due_usec) =
+        match next(lines, schema)? {
+            Event::RingOffer {
+                upload,
+                offer,
+                slot: s,
+                slot_generation: g,
+                fill_start_usec,
+                offer_queued_usec,
+                due_usec,
+            } if offer == number
+                && s < slots
+                && if schema == 5 {
+                    s == expected_slot && g == Some(expected_generation)
+                } else {
+                    g.is_none()
+                }
+                && upload.connection_epoch == ready.connection_epoch
+                && upload.content_grant_epoch == ready.content_grant_epoch
+                && upload.output > 0
+                && upload.candidate_generation == candidate_generation
+                && upload.resource_id == resource_id
+                && upload.resource_generation == resource_generation
+                && upload.width > 0
+                && upload.height > 0
+                && u64::from(upload.width)
+                    .checked_mul(u64::from(upload.height))
+                    .and_then(|n| n.checked_mul(4))
+                    == Some(upload.total_bytes)
+                && upload.total_bytes <= ready.pixel_bytes
+                && fill_start_usec >= not_before
+                && upload.begin_usec >= fill_start_usec
+                && offer_queued_usec.is_none_or(|t| schema == 7 && t >= upload.begin_usec) =>
+            {
+                (upload, s, g, fill_start_usec, offer_queued_usec, due_usec)
             }
-            && upload.connection_epoch == ready.connection_epoch
-            && upload.content_grant_epoch == ready.content_grant_epoch
-            && upload.output > 0
-            && upload.candidate_generation == candidate_generation
-            && upload.resource_id == resource_id
-            && upload.resource_generation == resource_generation
-            && upload.width > 0
-            && upload.height > 0
-            && u64::from(upload.width)
-                .checked_mul(u64::from(upload.height))
-                .and_then(|n| n.checked_mul(4))
-                == Some(upload.total_bytes)
-            && upload.total_bytes <= ready.pixel_bytes
-            && fill_start_usec >= not_before
-            && upload.begin_usec >= fill_start_usec =>
-        {
-            (upload, s, g, fill_start_usec, due_usec)
-        }
-        _ => return Err("invalid ring offer identity, geometry, slot custody or timing".into()),
-    };
+            _ => {
+                return Err("invalid ring offer identity, geometry, slot custody or timing".into());
+            }
+        };
     let accepted_usec = match next(lines, schema)? {
         Event::RingAccepted {
             offer,
@@ -174,7 +182,7 @@ fn copy(
         } if offer == number
             && id == resource_id
             && generation == resource_generation
-            && accepted_usec >= upload.begin_usec =>
+            && accepted_usec >= offer_queued_usec.unwrap_or(upload.begin_usec) =>
         {
             accepted_usec
         }
@@ -206,6 +214,7 @@ fn copy(
         resource_id,
         resource_generation,
         fill_start_usec,
+        offer_queued_usec,
         due_usec,
         released_usec,
     };
@@ -320,7 +329,8 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
     }
     let mut first_due = None;
     for frame in 1..=expected as u64 {
-        let mut not_before = last;
+        let mut demand_floor = last;
+        let mut submission_floor = last;
         if retained.is_none() {
             let expect = ExpectedCopy {
                 offer: frame,
@@ -354,7 +364,8 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             {
                 return Err("ring geometry or output changed".into());
             }
-            not_before = timing.released_usec;
+            submission_floor = timing.released_usec;
+            demand_floor = timing.offer_queued_usec.unwrap_or(submission_floor);
             copies.push(timing);
             result.uploads.push(AcceptedUpload {
                 purpose: "presentation",
@@ -370,7 +381,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                 demand_usec,
                 received_usec,
             } if generation == frame
-                && demand_usec >= not_before
+                && demand_usec >= demand_floor
                 && received_usec >= demand_usec =>
             {
                 result.permits.push(PermitTiming {
@@ -417,7 +428,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                 && content_grant_epoch == ready.content_grant_epoch
                 && o == output
                 && candidate_generation == frame
-                && submitted_monotonic_usec >= received_usec =>
+                && submitted_monotonic_usec >= received_usec.max(submission_floor) =>
             {
                 Offer {
                     connection_epoch,

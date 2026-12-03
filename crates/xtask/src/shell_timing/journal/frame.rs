@@ -140,6 +140,7 @@ pub(super) fn collect(
                 slot,
                 slot_generation: None,
                 fill_start_usec,
+                offer_queued_usec: None,
                 due_usec: None,
             }) if offer == generation
                 && slot < 2
@@ -305,6 +306,7 @@ pub(super) fn collect(
             resource_id,
             resource_generation,
             fill_start_usec,
+            offer_queued_usec: None,
             due_usec: None,
             released_usec: released.ok_or("missing SFT source release")?,
         });

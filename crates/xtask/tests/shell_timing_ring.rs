@@ -482,3 +482,31 @@ fn ring_end_counters_are_exact_or_absent() {
         "unknown end key"
     );
 }
+
+#[test]
+fn early_demand_still_requires_the_exact_settled_image_and_permit() {
+    let mut early = sdk_rows();
+    early[2]["offer_queued_usec"] = 101.into();
+    early[5]["demand_usec"] = 101.into();
+    for received in [101, 103, 105] {
+        early[5]["received_usec"] = received.into();
+        assert!(collect_metrics(&encode(&early), 3).is_ok());
+    }
+    early[5]["received_usec"] = 101.into();
+    for (row, field, value) in [
+        (2, "offer_queued_usec", 100),
+        (5, "generation", 2),
+        (5, "demand_usec", 100),
+        (6, "submitted_monotonic_usec", 102),
+        (3, "resource_id", 2),
+    ] {
+        let mut bad = early.clone();
+        bad[row][field] = value.into();
+        assert!(collect_metrics(&encode(&bad), 3).is_err(), "{field}");
+    }
+    early[2]
+        .as_object_mut()
+        .unwrap()
+        .remove("offer_queued_usec");
+    assert!(collect_metrics(&encode(&early), 3).is_err());
+}
