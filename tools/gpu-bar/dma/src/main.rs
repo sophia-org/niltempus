@@ -588,7 +588,7 @@ fn run() -> Result<()> {
     let mut timing_end = None;
     for generation in 1..=frames {
         let resource = resource_for_frame(generation);
-        if let Some(canvas) = &mut ring_canvas {
+        let early = if let Some(canvas) = &mut ring_canvas {
             let upload = Upload {
                 connection_epoch: grant.connection_epoch,
                 content_grant_epoch: grant.content_grant_epoch,
@@ -610,7 +610,7 @@ fn run() -> Result<()> {
                 &allocation,
                 output.output,
                 facts.facts_generation,
-            )?;
+            )?
         } else {
             dma_frame::dma_frame(
                 &mut wire,
@@ -625,7 +625,8 @@ fn run() -> Result<()> {
                 allocation.allocation.id,
                 facts.facts_generation,
             )?;
-        }
+            None
+        };
         present(
             &mut wire,
             grant,
@@ -633,6 +634,7 @@ fn run() -> Result<()> {
             output.output,
             facts.facts_generation,
             generation,
+            early,
             &mut counters,
         )?;
         if generation == 1 && matches!(source, Source::OwnedRing { .. }) {
@@ -686,7 +688,7 @@ fn ring_frame(
     allocation: &ContentAllocationResult,
     output: ContentOutputId,
     facts_generation: u64,
-) -> Result<()> {
+) -> Result<Option<EarlyDemand>> {
     let resource = ContentResourceId {
         id: upload.resource_id,
         generation: upload.resource_generation,
@@ -730,14 +732,40 @@ fn ring_frame(
             .ok_or("ring offer lost")?
             .slot,
     );
+    let generation = upload.candidate_generation;
+    let offer_queued_usec =
+        (producer == Producer::Cpu && wire.client.uses_control_ring()).then(clock_usec);
     emit_ring(ring_journal::Event::RingOffer {
+        offer_queued_usec,
         upload,
         offer,
         slot,
         slot_generation: None,
         fill_start_usec,
     })?;
-    expect_status(wire, grant, resource, 2)?;
+    let mut early = if offer_queued_usec.is_some() {
+        Some(EarlyDemand {
+            sent: send_demand(wire, grant, output, generation)?,
+            permit: None,
+        })
+    } else {
+        None
+    };
+    loop {
+        match wire.receive()? {
+            ShellContentRecord::ResourceStatus(s)
+                if s.grant == grant && s.resource == resource && s.status == 2 && s.reason == 0 =>
+            {
+                break;
+            }
+            ShellContentRecord::FramePermit(p)
+                if early.as_ref().is_some_and(|d| d.permit.is_none()) =>
+            {
+                early.as_mut().unwrap().permit = Some((p, clock_usec()));
+            }
+            record => return Err(format!("unexpected image response: {record:?}").into()),
+        }
+    }
     let accepted_usec = clock_usec();
     let released_usec = wire.settle_ring(offer, resource)?;
     emit_ring(ring_journal::Event::RingAccepted {
@@ -753,21 +781,21 @@ fn ring_frame(
         resource_id: resource.id,
         resource_generation: resource.generation,
         released_usec,
-    })
+    })?;
+    Ok(early)
 }
 
-/// Demand, permit, the one-placement candidate through presentation, then
-/// retirement of the predecessor once its successor is shown.
-fn present(
+struct EarlyDemand {
+    sent: u64,
+    permit: Option<(ContentFramePermit, u64)>,
+}
+
+fn send_demand(
     wire: &mut Wire,
     grant: ContentGrant,
-    allocation: &ContentAllocationResult,
     output: ContentOutputId,
-    facts_generation: u64,
     generation: u64,
-    counters: &mut RetireCounters,
-) -> Result<()> {
-    let resource = resource_for_frame(generation);
+) -> Result<u64> {
     let demand_time = clock_usec();
     wire.send(
         5,
@@ -779,13 +807,38 @@ fn present(
             reason: 1,
         })],
     )?;
-    let ShellContentRecord::FramePermit(permit) = wire.receive()? else {
+    Ok(demand_time)
+}
+
+/// Demand, permit, the one-placement candidate through presentation, then
+/// retirement of the predecessor once its successor is shown.
+fn present(
+    wire: &mut Wire,
+    grant: ContentGrant,
+    allocation: &ContentAllocationResult,
+    output: ContentOutputId,
+    facts_generation: u64,
+    generation: u64,
+    early: Option<EarlyDemand>,
+    counters: &mut RetireCounters,
+) -> Result<()> {
+    let resource = resource_for_frame(generation);
+    let (demand_time, observed, overlapped) = match early {
+        Some(early) => (early.sent, early.permit, true),
+        None => (send_demand(wire, grant, output, generation)?, None, false),
+    };
+    let (permit, received_usec) = if let Some(observed) = observed {
+        observed
+    } else if let ShellContentRecord::FramePermit(p) = wire.receive()? {
+        (p, clock_usec())
+    } else {
         return Err("missing permit".into());
     };
     if permit.state != 1
         || permit.grant != grant
         || permit.output != output
         || permit.demand_id != generation
+        || permit.reason != 0
         || permit.permit_id == 0
     {
         return Err("permit refused or misattributed".into());
@@ -793,7 +846,7 @@ fn present(
     emit(Event::Permit {
         generation,
         demand_usec: demand_time,
-        received_usec: clock_usec(),
+        received_usec,
     })?;
     let placements = vec![ContentPlacement {
         resource,
@@ -838,6 +891,9 @@ fn present(
             target_count: 0,
         }),
     ];
+    if overlapped && clock_usec() - demand_time >= u64::from(permit.ttl_ms) * 1000 {
+        return Err("early demand exceeded its permit window".into());
+    }
     emit(Event::Offer {
         connection_epoch: grant.connection_epoch,
         content_grant_epoch: grant.content_grant_epoch,

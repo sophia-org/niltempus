@@ -33,6 +33,8 @@ pub enum Event<'a> {
         ready_usec: u64,
     },
     RingOffer {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        offer_queued_usec: Option<u64>,
         upload: Upload,
         offer: u64,
         slot: u64,
