@@ -37,10 +37,39 @@ pub struct CopyTiming {
     pub released_usec: u64,
 }
 
+/// One predecessor retirement. `demand_usec` is set only where the next
+/// frame's demand was queued with it.
+#[derive(Serialize)]
+pub struct RetireTiming {
+    pub resource_id: u64,
+    pub resource_generation: u64,
+    pub retire_usec: u64,
+    pub next_generation: Option<u64>,
+    pub demand_usec: Option<u64>,
+    pub released_usec: u64,
+}
+
 #[derive(Serialize)]
 pub struct RingEvidence {
     pub registration: Ready,
     pub copies: Vec<CopyTiming>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub demand: Option<Demand>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retirements: Vec<RetireTiming>,
+    /// Permit lifetimes on the demand-with-retire arm, one per frame.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub permit_ttl_msec: Vec<u64>,
+}
+
+/// The declared demand schedule of the retirement-journalling arms.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Demand {
+    /// The next frame's demand is queued with each predecessor retirement.
+    WithRetire,
+    /// Matched control: the same records, each demand after its image offer.
+    AfterOffer,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +88,9 @@ pub(super) enum Event {
         /// Retained pool size; absent in fresh journals.
         #[serde(default)]
         retained_resources: Option<u64>,
+        /// Absent on the historical arms.
+        #[serde(default)]
+        demand: Option<Demand>,
     },
     RingReady {
         #[serde(flatten)]
@@ -84,6 +116,25 @@ pub(super) enum Event {
         offer: u64,
         slot: u64,
         slot_generation: Option<u64>,
+        resource_id: u64,
+        resource_generation: u64,
+        released_usec: u64,
+    },
+    DuePermit {
+        generation: u64,
+        permit_id: u64,
+        demand_usec: u64,
+        received_usec: u64,
+        ttl_msec: u64,
+    },
+    RetireDemand {
+        resource_id: u64,
+        resource_generation: u64,
+        retire_usec: u64,
+        next_generation: Option<u64>,
+        demand_usec: Option<u64>,
+    },
+    PredecessorReleased {
         resource_id: u64,
         resource_generation: u64,
         released_usec: u64,
@@ -223,7 +274,7 @@ fn copy(
 
 pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Journal, String> {
     let mut lines = journal.lines();
-    let (slots, workload, retained, interval_msec) = match next(&mut lines, schema)? {
+    let (slots, workload, retained, interval_msec, demand) = match next(&mut lines, schema)? {
         Event::Start {
             frames,
             wire,
@@ -233,6 +284,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             ring_slots,
             interval_msec,
             retained_resources,
+            demand,
         } if frames == expected
             && wire == "files"
             && (2..=4).contains(&ring_slots)
@@ -242,10 +294,12 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                     && retained_resources.is_none()))
             && interval_msec.is_none_or(|n| (1..=10_000).contains(&n))
             // Retained is vsync-paced, as the peer refuses an interval.
-            && (workload == WorkloadMode::Fresh || interval_msec.is_none()) =>
+            && (workload == WorkloadMode::Fresh || interval_msec.is_none())
+            // Retirement journalling is the schema-7 fresh continuous arm only.
+            && (demand.is_none() || schema == 7) =>
         {
             let retained = workload.check(retained_resources)?;
-            (ring_slots, workload, retained, interval_msec)
+            (ring_slots, workload, retained, interval_msec, demand)
         }
         _ => return Err("ring journal requires the declared fresh or retained panel arm".into()),
     };
@@ -328,9 +382,16 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
         });
     }
     let mut first_due = None;
+    let mut retirements = Vec::new();
+    let mut permit_ttl_msec = Vec::new();
+    // The demand queued with the last retirement: (frame it names, queue time).
+    let mut queued: Option<(u64, u64)> = None;
+    let with_retire = demand.is_some();
     for frame in 1..=expected as u64 {
         let mut demand_floor = last;
         let mut submission_floor = last;
+        // Whether this frame's offer went through the mapped control ring.
+        let mut mapped = false;
         if retained.is_none() {
             let expect = ExpectedCopy {
                 offer: frame,
@@ -366,6 +427,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             }
             submission_floor = timing.released_usec;
             demand_floor = timing.offer_queued_usec.unwrap_or(submission_floor);
+            mapped = timing.offer_queued_usec.is_some();
             copies.push(timing);
             result.uploads.push(AcceptedUpload {
                 purpose: "presentation",
@@ -375,23 +437,67 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             });
         }
         let output = geometry.map_or(0, |(output, _, _)| output);
-        let received_usec = match next::<LegacyEvent>(&mut lines, schema)? {
-            LegacyEvent::Permit {
-                generation,
-                demand_usec,
-                received_usec,
-            } if generation == frame
-                && demand_usec >= demand_floor
-                && received_usec >= demand_usec =>
-            {
-                result.permits.push(PermitTiming {
+        // A candidate must be submitted strictly before this instant on the
+        // retirement-journalling arms; the others journal no lifetime.
+        let mut expiry = None;
+        let received_usec = if with_retire {
+            let named = queued.take();
+            match next::<Event>(&mut lines, schema)? {
+                Event::DuePermit {
+                    generation,
+                    permit_id,
+                    demand_usec,
+                    received_usec,
+                    ttl_msec,
+                } if generation == frame
+                    && permit_id != 0
+                    && (1..=u64::from(u32::MAX)).contains(&ttl_msec)
+                    && received_usec >= demand_usec
+                    && match named {
+                        // Queued with the retirement that released this resource.
+                        Some(named) => named == (frame, demand_usec),
+                        // Not queued: after this frame's own offer, or after its
+                        // settlement when the offer preceded the ring cutover.
+                        None => demand_usec >= demand_floor,
+                    } =>
+                {
+                    expiry = demand_usec.checked_add(ttl_msec * 1000);
+                    if expiry.is_none() {
+                        return Err("ring permit lifetime overflows".into());
+                    }
+                    permit_ttl_msec.push(ttl_msec);
+                    result.permits.push(PermitTiming {
+                        generation,
+                        demand_usec,
+                        received_usec,
+                    });
+                    received_usec
+                }
+                _ => {
+                    return Err(
+                        "due permit is missing, misattributed or not the queued demand".into(),
+                    );
+                }
+            }
+        } else {
+            match next::<LegacyEvent>(&mut lines, schema)? {
+                LegacyEvent::Permit {
                     generation,
                     demand_usec,
                     received_usec,
-                });
-                received_usec
+                } if generation == frame
+                    && demand_usec >= demand_floor
+                    && received_usec >= demand_usec =>
+                {
+                    result.permits.push(PermitTiming {
+                        generation,
+                        demand_usec,
+                        received_usec,
+                    });
+                    received_usec
+                }
+                _ => return Err("ring permit precedes settlement or has wrong identity".into()),
             }
-            _ => return Err("ring permit precedes settlement or has wrong identity".into()),
         };
         if let (Some(count), Some((_, tile_width, _))) = (retained, geometry) {
             // Every candidate places the whole pool, rotated by one tile per frame.
@@ -428,7 +534,8 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                 && content_grant_epoch == ready.content_grant_epoch
                 && o == output
                 && candidate_generation == frame
-                && submitted_monotonic_usec >= received_usec.max(submission_floor) =>
+                && submitted_monotonic_usec >= received_usec.max(submission_floor)
+                && expiry.is_none_or(|end| submitted_monotonic_usec < end) =>
             {
                 Offer {
                     connection_epoch,
@@ -466,6 +573,60 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
         }
         result.offers.push(offer);
         result.terminal_usec.push(last);
+        if !with_retire || frame == 1 {
+            continue;
+        }
+        // The presented frame's predecessor, whose ID the next frame reuses.
+        let (id, generation) = ((frame - 2) % 2 + 1, (frame - 2) / 2 + 1);
+        let successor = (frame < expected as u64).then_some(frame + 1);
+        // The candidate queues exactly when this frame was mapped and has a
+        // successor; the control never does. Neither can pass for the other.
+        let queues = demand == Some(Demand::WithRetire) && mapped && successor.is_some();
+        let (retire_usec, demand_usec) = match next(&mut lines, schema)? {
+            Event::RetireDemand {
+                resource_id,
+                resource_generation,
+                retire_usec,
+                next_generation,
+                demand_usec,
+            } if (resource_id, resource_generation) == (id, generation)
+                && retire_usec >= last
+                // The last frame names no successor.
+                && next_generation == successor
+                && demand_usec.is_some() == queues
+                && demand_usec.is_none_or(|demand| demand >= retire_usec) =>
+            {
+                (retire_usec, demand_usec)
+            }
+            _ => return Err("retirement or its queued demand is missing or misattributed".into()),
+        };
+        // Release and permit may arrive in either order, so only the release
+        // is ordered here; it bounds the next fill through `last`.
+        last = match next(&mut lines, schema)? {
+            Event::PredecessorReleased {
+                resource_id,
+                resource_generation,
+                released_usec,
+            } if (resource_id, resource_generation) == (id, generation)
+                && released_usec >= demand_usec.unwrap_or(retire_usec) =>
+            {
+                released_usec
+            }
+            _ => {
+                return Err(
+                    "predecessor release is missing, inexact or precedes its request".into(),
+                );
+            }
+        };
+        queued = successor.zip(demand_usec);
+        retirements.push(RetireTiming {
+            resource_id: id,
+            resource_generation: generation,
+            retire_usec,
+            next_generation: successor,
+            demand_usec,
+            released_usec: last,
+        });
     }
     match next::<LegacyEvent>(&mut lines, schema)? {
         LegacyEvent::End {
@@ -480,12 +641,26 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                 explicit_retires_sent,
                 predecessor_releases_received,
             )?;
+            let retired = retirements.len() as u64;
+            if with_retire
+                && result.retire_counters
+                    != Some(RetireCounters {
+                        retire_counter_schema: 1,
+                        explicit_retires_sent: retired,
+                        predecessor_releases_received: retired,
+                    })
+            {
+                return Err("end counters differ from the journalled retirements".into());
+            }
         }
         _ => return Err("wrong ring end count or records after end".into()),
     }
     result.ring = Some(RingEvidence {
         registration: ready,
         copies,
+        demand,
+        retirements,
+        permit_ttl_msec,
     });
     Ok(result)
 }

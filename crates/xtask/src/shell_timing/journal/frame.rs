@@ -68,6 +68,7 @@ pub(super) fn collect(
             ring_slots: 2,
             interval_msec: None,
             retained_resources: None,
+            demand: None,
         }) if frames == expected && wire == "files" => {}
         _ => return Err("SFT journal requires a fresh CPU two-slot files workload".into()),
     }
@@ -351,6 +352,9 @@ pub(super) fn collect(
     result.ring = Some(RingEvidence {
         registration: ready,
         copies,
+        demand: None,
+        retirements: Vec::new(),
+        permit_ttl_msec: Vec::new(),
     });
     result.frame = Some(evidence);
     Ok(result)

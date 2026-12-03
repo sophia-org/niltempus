@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 mod journal;
 mod latency;
 pub use journal::{
-    BatchTiming, CandidatePlacements, DrawEvidence, DrawSource, DrawWorkload, Journal,
+    BatchTiming, CandidatePlacements, Demand, DrawEvidence, DrawSource, DrawWorkload, Journal,
     LiveResource, Placement, RetireCounters, RingReady6, ValueDueTiming, collect, collect_metrics,
     collect_terminal_frame_metrics,
 };

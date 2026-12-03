@@ -6,7 +6,7 @@ mod draw;
 mod frame;
 mod ring;
 pub use draw::{BatchTiming, DrawEvidence, DrawSource, DrawWorkload, RingReady6, ValueDueTiming};
-pub use ring::RingEvidence;
+pub use ring::{Demand, RingEvidence};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

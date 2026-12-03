@@ -174,6 +174,10 @@ struct PeerConfig {
     /// W2 peer key; its presence declares a counted run.
     #[serde(default, deserialize_with = "present_bool")]
     retire_on_present: Option<bool>,
+    /// Retirement-journalling pair: true queues each next demand with the
+    /// predecessor retirement, false is its matched control.
+    #[serde(default, deserialize_with = "present_bool")]
+    demand_with_retire: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
     frame_transactions: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
@@ -273,6 +277,17 @@ impl PeerConfig {
         {
             return Err(
                 "retire_on_present requires the files wire and an owned_ring source".into(),
+            );
+        }
+        if self.demand_with_retire.is_some()
+            && (self.retire_on_present != Some(false)
+                || self.producer != Some(ProducerKind::Cpu)
+                || self.workload != WorkloadMode::Fresh
+                || self.interval_msec.is_some())
+        {
+            return Err(
+                "demand_with_retire requires the continuous CPU owned_ring peer with retire_on_present=false"
+                    .into(),
             );
         }
         if self.source == ImageSource::DmaBuf {
@@ -936,6 +951,18 @@ pub fn validate_captured_config(
     } else {
         if metrics.schema == 8 || metrics.frame.is_some() || peer.frame_transactions == Some(true) {
             return Err("SFT journal supplied for an ordinary plan".into());
+        }
+        // The journal must declare the schedule its peer was configured for.
+        let declared = metrics.ring.as_ref().and_then(|ring| ring.demand);
+        let configured = peer.demand_with_retire.map(|queued| {
+            if queued {
+                crate::shell_timing::Demand::WithRetire
+            } else {
+                crate::shell_timing::Demand::AfterOffer
+            }
+        });
+        if declared != configured {
+            return Err("journal demand schedule differs from the peer configuration".into());
         }
         validate_retire_counters(metrics, peer.retire_on_present, request.frames)
     }

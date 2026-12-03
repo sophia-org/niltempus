@@ -708,6 +708,42 @@ fn owned_ring_plan_requires_explicit_slots_and_refuses_unsupported_workloads() {
 }
 
 #[test]
+fn demand_with_retire_is_recognized_only_on_the_reporting_cpu_ring_peer() {
+    use xtask::shell_timing::ImageSource;
+    let mut f = Fixture::new("ring-demand", "files");
+    f.request.source = ImageSource::OwnedRing;
+    let base = serde_json::json!({"wire":"files","source":"owned_ring","output":1,
+        "frames":3,"height":24,"hold_msec":60000,"ring_slots":2,
+        "producer":"cpu","retire_on_present":false});
+    f.put("peer-config", base.to_string().as_bytes(), false);
+    let plain = validate(&f.request);
+    for queued in [true, false] {
+        let mut config = base.clone();
+        config["demand_with_retire"] = queued.into();
+        f.put("peer-config", config.to_string().as_bytes(), false);
+        // The key changes nothing the plain reporting peer was held to.
+        assert_eq!(validate(&f.request).is_ok(), plain.is_ok(), "{config}");
+        for (key, value) in [
+            ("producer", serde_json::json!("gpu")),
+            ("retire_on_present", serde_json::json!(true)),
+            ("interval_msec", serde_json::json!(250)),
+            ("demand_with_retire", serde_json::Value::Null),
+        ] {
+            let mut bad = config.clone();
+            bad[key] = value;
+            f.put("peer-config", bad.to_string().as_bytes(), false);
+            assert!(validate(&f.request).is_err(), "accepted {bad}");
+        }
+        for key in ["producer", "retire_on_present"] {
+            let mut bad = config.clone();
+            bad.as_object_mut().unwrap().remove(key);
+            f.put("peer-config", bad.to_string().as_bytes(), false);
+            assert!(validate(&f.request).is_err(), "accepted {bad}");
+        }
+    }
+}
+
+#[test]
 fn owned_ring_accepts_external_idle_and_bursty_timing_only_with_matching_plans() {
     use xtask::shell_timing::ImageSource;
     use xtask::shell_timing_native::ExternalTiming;
