@@ -137,11 +137,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796268632,
-        "narHash": "sha256-BrdWAa2a4yUpDWkU+Qh6HYCGoI3ak2nmcFyJSCCOYz0=",
+        "lastModified": 1796301271,
+        "narHash": "sha256-GKUBRJ9neQ7bpSSXky2kq8siUfnaFIecjZxoqwiabVc=",
         "ref": "master",
-        "rev": "c21ccaa97e35863352b40a9230dadbe98c637a48",
-        "revCount": 87,
+        "rev": "755c1097e7bdbc049afbe627efb58be8b462b92b",
+        "revCount": 88,
         "type": "git",
         "url": "file:///home/niltempus/dev/lom"
       },
