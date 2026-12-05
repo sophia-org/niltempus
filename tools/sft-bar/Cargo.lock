@@ -692,7 +692,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sophia-9p",
- "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
  "sophia-config",
  "sophia-image-producer",
  "sophia-launch-client",
@@ -700,7 +700,7 @@ dependencies = [
  "sophia-runtime",
  "sophia-session",
  "sophia-shell-client",
- "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
 ]
 
 [[package]]
@@ -751,10 +751,11 @@ dependencies = [
 [[package]]
 name = "sophia-9p-client"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
  "rustix",
- "sophia-9p-records 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-9p-records 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
+ "sophia-ring-transport",
 ]
 
 [[package]]
@@ -769,7 +770,7 @@ dependencies = [
 [[package]]
 name = "sophia-9p-records"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 
 [[package]]
 name = "sophia-9p-records"
@@ -803,7 +804,7 @@ dependencies = [
 [[package]]
 name = "sophia-desktop-ids"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 
 [[package]]
 name = "sophia-desktop-ids"
@@ -849,12 +850,12 @@ dependencies = [
 [[package]]
 name = "sophia-image-producer"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
  "rustix",
  "sophia-isb",
  "sophia-lock-protocol",
- "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
 ]
 
 [[package]]
@@ -868,7 +869,7 @@ dependencies = [
 [[package]]
 name = "sophia-isb"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
  "rustix",
 ]
@@ -876,10 +877,10 @@ dependencies = [
 [[package]]
 name = "sophia-launch-client"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
  "rustix",
- "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
 ]
 
 [[package]]
@@ -893,7 +894,7 @@ dependencies = [
 [[package]]
 name = "sophia-lock-protocol"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 
 [[package]]
 name = "sophia-portal"
@@ -931,6 +932,15 @@ dependencies = [
  "sophia-xshmfence",
  "vello_cpu",
  "xcursor",
+]
+
+[[package]]
+name = "sophia-ring-transport"
+version = "0.4.0"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
+dependencies = [
+ "libc",
+ "rustix",
 ]
 
 [[package]]
@@ -976,21 +986,21 @@ dependencies = [
 [[package]]
 name = "sophia-shell-client"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
  "rustix",
- "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
- "sophia-9p-records 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-9p-client 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
+ "sophia-9p-records 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
  "sophia-image-producer",
- "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-shell-protocol 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
 ]
 
 [[package]]
 name = "sophia-shell-protocol"
 version = "0.4.0"
-source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1#0621e10dce8641998a4b15d43e874a5924e39cf1"
+source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3#34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3"
 dependencies = [
- "sophia-desktop-ids 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=0621e10dce8641998a4b15d43e874a5924e39cf1)",
+ "sophia-desktop-ids 0.4.0 (git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=34b7ba0a1f5ee12ccb8a8b8e5a6a08119861c0e3)",
 ]
 
 [[package]]

@@ -87,6 +87,26 @@ fn resource_for_frame(frame: u64) -> ContentResourceId {
         generation: (frame - 1) / 2 + 1,
     }
 }
+// QEMU comparison peer. All deadlines share the origin taken after startup.
+fn pace_generation(origin: rustix::time::Timespec, generation: u64) -> Result<()> {
+    if generation == 1 {
+        return Ok(());
+    }
+    // Configuration caps frames at 10,000. Divide after multiplying so that
+    // generation 61 lands exactly one second after generation 1.
+    let offset = Duration::from_nanos((generation - 1) * 1_000_000_000 / 60);
+    let deadline = origin
+        .checked_add(rustix::time::Timespec::try_from(offset)?)
+        .ok_or("QEMU cadence deadline overflow")?;
+    loop {
+        match rustix::thread::clock_nanosleep_absolute(rustix::time::ClockId::Monotonic, &deadline)
+        {
+            Err(rustix::io::Errno::INTR) => continue,
+            result => return Ok(result?),
+        }
+    }
+}
+
 fn clock_usec() -> u64 {
     let t = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
     u64::try_from(t.tv_sec).unwrap() * 1_000_000 + u64::try_from(t.tv_nsec).unwrap() / 1000
@@ -224,6 +244,22 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
             ready_usec: clock_usec(),
         },
     )?;
+    let deadline = Instant::now() + WAIT;
+    while !wire.client.uses_control_ring() {
+        wire.client.poll_io()?;
+        if wire.client.uses_control_ring() {
+            break;
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err("mapped control cutover timed out".into());
+        }
+        wire.client.wait_for_io(remaining)?;
+    }
+    eprintln!(
+        "panel_control_ring revision={} active=true",
+        if config.frame_transactions { 13 } else { 10 }
+    );
     let mut stream = if config.frame_transactions {
         Some(sft::Peer::open(
             &mut wire.client,
@@ -236,7 +272,9 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
         None
     };
     let mut counters = RetireCounters::new();
+    let origin = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
     for generation in 1..=config.frames {
+        pace_generation(origin, generation)?;
         if let Some(stream) = &mut stream {
             stream.frame(&mut wire.client, generation, &allocation, &mut counters)?;
         } else {
