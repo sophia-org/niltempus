@@ -182,6 +182,7 @@ fn start(
         .map_err(|e| e.to_string())?;
         let mut wire = Wire { client };
         let config = Config {
+            matched_early: false,
             wire: "files".into(),
             source: "owned_ring".into(),
             producer: "cpu".into(),

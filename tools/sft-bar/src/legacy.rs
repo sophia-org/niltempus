@@ -8,24 +8,24 @@ fn present(
     output: ContentOutputId,
     facts_generation: u64,
     generation: u64,
+    early: Option<(u64, Option<(ContentFramePermit, u64)>)>,
     counters: &mut RetireCounters,
 ) -> Result<()> {
     let resource = resource_for_frame(generation);
-    let demand_time = clock_usec();
-    wire.send(
-        5,
-        &[ShellContentRecord::FrameDemand(ContentFrameDemand {
-            grant,
-            output,
-            allocation: ContentAllocationId::default(),
-            demand_id: generation,
-            reason: 1,
-        })],
-    )?;
-    let ShellContentRecord::FramePermit(permit) = wire.receive()? else {
+    let overlaps = early.is_some();
+    let (demand_time, observed) = match early {
+        Some(pair) => pair,
+        None => (send_demand(wire, grant, output, generation)?, None),
+    };
+    let (permit, received_usec) = if let Some(observed) = observed {
+        observed
+    } else if let ShellContentRecord::FramePermit(permit) = wire.receive()? {
+        (permit, clock_usec())
+    } else {
         return Err("missing permit".into());
     };
-    if permit.state != 1
+    if permit.reason != 0
+        || permit.state != 1
         || permit.grant != grant
         || permit.output != output
         || permit.demand_id != generation
@@ -38,7 +38,7 @@ fn present(
         Event::Permit {
             generation,
             demand_usec: demand_time,
-            received_usec: clock_usec(),
+            received_usec,
         },
     )?;
     let placements = vec![ContentPlacement {
@@ -94,6 +94,9 @@ fn present(
             submitted_monotonic_usec: clock_usec(),
         },
     )?;
+    if overlaps && clock_usec() - demand_time >= u64::from(permit.ttl_ms) * 1000 {
+        return Err("early permit expired".into());
+    }
     wire.send(6, &records)?;
     let mut prepared = false;
     loop {
@@ -162,6 +165,26 @@ fn present(
     Ok(())
 }
 
+fn send_demand(
+    wire: &mut Wire,
+    grant: ContentGrant,
+    output: ContentOutputId,
+    generation: u64,
+) -> Result<u64> {
+    let demand_time = clock_usec();
+    wire.send(
+        5,
+        &[ShellContentRecord::FrameDemand(ContentFrameDemand {
+            grant,
+            output,
+            allocation: ContentAllocationId::default(),
+            demand_id: generation,
+            reason: 1,
+        })],
+    )?;
+    Ok(demand_time)
+}
+
 pub fn frame(
     wire: &mut Wire,
     grant: ContentGrant,
@@ -169,6 +192,7 @@ pub fn frame(
     output: ContentOutputId,
     facts_generation: u64,
     generation: u64,
+    matched_early: bool,
     counters: &mut RetireCounters,
 ) -> Result<()> {
     let resource = resource_for_frame(generation);
@@ -234,10 +258,28 @@ pub fn frame(
             fill_start_usec,
         },
     )?;
-    match wire.receive()? {
-        ShellContentRecord::ResourceStatus(status)
-            if status.grant == grant && status.resource == resource && status.status == 2 => {}
-        _ => return Err("ring resource was not accepted exactly".into()),
+    let mut early = if matched_early {
+        Some((send_demand(wire, grant, output, generation)?, None))
+    } else {
+        None
+    };
+    loop {
+        match wire.receive()? {
+            ShellContentRecord::ResourceStatus(status)
+                if status.grant == grant
+                    && status.resource == resource
+                    && status.status == 2
+                    && status.reason == 0 =>
+            {
+                break;
+            }
+            ShellContentRecord::FramePermit(p)
+                if early.as_ref().is_some_and(|(_, saved)| saved.is_none()) =>
+            {
+                early.as_mut().unwrap().1 = Some((p, clock_usec()));
+            }
+            _ => return Err("ring resource was not accepted exactly".into()),
+        }
     }
     let accepted_usec = clock_usec();
     let released_usec = wire.settle_ring(offer, resource)?;
@@ -268,6 +310,7 @@ pub fn frame(
         output,
         facts_generation,
         generation,
+        early,
         counters,
     )
 }

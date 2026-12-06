@@ -10,7 +10,7 @@ pub const SCHEMA: u8 = 8;
 
 #[derive(serde::Serialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
-enum Event {
+pub(super) enum Event {
     #[serde(rename = "frame_retired")]
     Retired {
         candidate_generation: u64,
@@ -36,6 +36,9 @@ enum Event {
 }
 
 fn emit(event: Event) -> Result<()> {
+    super::record(super::Record::Frame(event))
+}
+pub(super) fn write_event(event: Event, output: &mut impl Write) -> Result<()> {
     #[derive(serde::Serialize)]
     struct Record {
         schema: u8,
@@ -53,7 +56,6 @@ fn emit(event: Event) -> Result<()> {
     )?;
     writeln!(buffer)?;
     let len = buffer.position() as usize;
-    let mut output = std::io::stdout().lock();
     output.write_all(&bytes[..len])?;
     output.flush()?;
     Ok(())

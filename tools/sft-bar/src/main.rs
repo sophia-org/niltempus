@@ -38,6 +38,8 @@ struct Config {
     #[serde(default)]
     frame_transactions: bool,
     #[serde(default)]
+    matched_early: bool,
+    #[serde(default)]
     terminal_only: bool,
     #[serde(default)]
     lean: bool,
@@ -112,15 +114,41 @@ fn clock_usec() -> u64 {
     u64::try_from(t.tv_sec).unwrap() * 1_000_000 + u64::try_from(t.tv_nsec).unwrap() / 1000
 }
 static SCHEMA: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
-fn emit(schema: u8, event: Event<'_>) -> Result<()> {
-    journal::write(&mut std::io::stdout().lock(), schema, event)?;
-    Ok(())
+enum Record {
+    Shared(u8, Event<'static>),
+    Ring(u8, ring_journal::Event<'static>),
+    Frame(sft::Event),
 }
-fn emit_ring(schema: u8, event: ring_journal::Event<'_>) -> Result<()> {
-    ring_journal::write(&mut std::io::stdout().lock(), event, schema)?;
-    Ok(())
+impl Record {
+    fn write(self) -> Result<()> {
+        let mut output = std::io::stdout().lock();
+        match self {
+            Self::Shared(schema, e) => journal::write(&mut output, schema, e)?,
+            Self::Ring(schema, e) => ring_journal::write(&mut output, e, schema)?,
+            Self::Frame(e) => sft::write_event(e, &mut output)?,
+        }
+        Ok(())
+    }
 }
-
+thread_local! {
+    static JOURNAL: std::cell::RefCell<Option<Vec<Record>>> = const { std::cell::RefCell::new(None) };
+}
+fn record(event: Record) -> Result<()> {
+    JOURNAL.with_borrow_mut(|journal| match journal {
+        None => event.write(),
+        Some(rows) if rows.len() < rows.capacity() => {
+            rows.push(event);
+            Ok(())
+        }
+        Some(_) => Err("frame journal capacity exceeded".into()),
+    })
+}
+fn emit(schema: u8, event: Event<'static>) -> Result<()> {
+    record(Record::Shared(schema, event))
+}
+fn emit_ring(schema: u8, event: ring_journal::Event<'static>) -> Result<()> {
+    record(Record::Ring(schema, event))
+}
 fn run() -> Result<()> {
     let path = std::env::var_os("SOPHIA_SHELL_CONFIG").ok_or("missing configuration")?;
     let mut text = String::new();
@@ -271,6 +299,11 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
     } else {
         None
     };
+    if config.matched_early {
+        JOURNAL.set(Some(Vec::with_capacity(
+            7 * usize::try_from(config.frames)?,
+        )));
+    }
     let mut counters = RetireCounters::new();
     let origin = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
     for generation in 1..=config.frames {
@@ -285,8 +318,24 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
                 output.output,
                 facts.facts_generation,
                 generation,
+                config.matched_early,
                 &mut counters,
             )?;
+        }
+    }
+    if let Some(records) = JOURNAL.take() {
+        let expected = if config.frame_transactions {
+            config.frames * (if config.terminal_only { 6 } else { 7 }) - 1
+        } else {
+            config.frames * 6
+        };
+        if records.len() as u64 != expected {
+            return Err("incomplete frame journal".into());
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        eprintln!("frame_journal_dump usec={}", clock_usec());
+        for event in records {
+            event.write()?;
         }
     }
     if let Some(stream) = &mut stream {
@@ -309,7 +358,8 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
 }
 fn main() {
     if let Err(error) = run() {
-        let _ = emit(
+        let _ = journal::write(
+            &mut std::io::stdout().lock(),
             *SCHEMA.get().unwrap_or(&7),
             Event::Failed {
                 error: &error.to_string(),
