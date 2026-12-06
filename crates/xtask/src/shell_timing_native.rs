@@ -180,6 +180,8 @@ struct PeerConfig {
     demand_with_retire: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
     defer_journal: Option<bool>,
+    #[serde(default)]
+    matched_early: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
     frame_transactions: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
@@ -279,6 +281,26 @@ impl PeerConfig {
         {
             return Err(
                 "retire_on_present requires the files wire and an owned_ring source".into(),
+            );
+        }
+        if self.matched_early.is_some()
+            && (self.matched_early != Some(true)
+                || self.wire != "files"
+                || self.source != ImageSource::OwnedRing
+                || self.producer != Some(ProducerKind::Cpu)
+                || self.ring_slots != Some(2)
+                || self.frame_transactions.is_none()
+                || self.defer_journal.is_some()
+                || self.retire_on_present.is_some()
+                || self.capture_profile
+                || self.terminal_only.is_some()
+                || self.lean.is_some()
+                || self.demand_with_retire.is_some()
+                || self.interval_msec.is_some()
+                || self.workload != WorkloadMode::Fresh)
+        {
+            return Err(
+                "matched early-demand comparison requires the explicit fresh CPU ring arms".into(),
             );
         }
         if self.defer_journal.is_some()

@@ -180,14 +180,15 @@ fn frame_ring_config(config: &serde_json::Value) -> bool {
         "frame_transactions",
     ];
     config.as_object().is_some_and(|o| {
-        const OPTIONAL: [&str; 2] = ["terminal_only", "lean"];
+        const OPTIONAL: [&str; 3] = ["terminal_only", "lean", "matched_early"];
         let expected = KEYS.len() + OPTIONAL.iter().filter(|key| o.contains_key(**key)).count();
         o.len() == expected
             && KEYS.iter().all(|key| o.contains_key(*key))
             && OPTIONAL
                 .iter()
                 .all(|key| o.get(*key).is_none_or(serde_json::Value::is_boolean))
-    }) && config["wire"] == "files"
+    }) && config.get("matched_early").is_none_or(|v| v == true)
+        && config["wire"] == "files"
         && config["source"] == "owned_ring"
         && config["producer"] == "cpu"
         && config["ring_slots"] == 2
