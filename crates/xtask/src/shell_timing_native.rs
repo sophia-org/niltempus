@@ -179,6 +179,8 @@ struct PeerConfig {
     #[serde(default, deserialize_with = "present_bool")]
     demand_with_retire: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
+    defer_journal: Option<bool>,
+    #[serde(default, deserialize_with = "present_bool")]
     frame_transactions: Option<bool>,
     #[serde(default, deserialize_with = "present_bool")]
     terminal_only: Option<bool>,
@@ -278,6 +280,17 @@ impl PeerConfig {
             return Err(
                 "retire_on_present requires the files wire and an owned_ring source".into(),
             );
+        }
+        if self.defer_journal.is_some()
+            && (self.retire_on_present != Some(false)
+                || self.producer != Some(ProducerKind::Cpu)
+                || self.demand_with_retire.is_some()
+                || self.frame_transactions.is_some()
+                || self.capture_profile
+                || self.workload != WorkloadMode::Fresh
+                || self.interval_msec.is_some())
+        {
+            return Err("defer_journal requires the counted continuous CPU ring peer".into());
         }
         if self.demand_with_retire.is_some()
             && (self.retire_on_present != Some(false)
