@@ -323,9 +323,12 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
             )?;
         }
     }
+    if let Some(stream) = &mut stream {
+        stream.close(&mut wire.client, config.frames)?;
+    }
     if let Some(records) = JOURNAL.take() {
         let expected = if config.frame_transactions {
-            config.frames * (if config.terminal_only { 6 } else { 7 }) - 1
+            config.frames * (if config.terminal_only { 6 } else { 7 })
         } else {
             config.frames * 6
         };
@@ -337,9 +340,6 @@ fn run_connected(wire: &mut Wire, config: &Config, socket: &std::ffi::OsStr) -> 
         for event in records {
             event.write()?;
         }
-    }
-    if let Some(stream) = &mut stream {
-        stream.close(&mut wire.client, config.frames)?;
     }
     emit(
         if config.frame_transactions {
