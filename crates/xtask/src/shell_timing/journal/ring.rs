@@ -272,7 +272,12 @@ fn copy(
     Ok((upload, timing, accepted_usec))
 }
 
-pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Journal, String> {
+pub(super) fn collect(
+    journal: &str,
+    expected: usize,
+    schema: u64,
+    matched_early: bool,
+) -> Result<Journal, String> {
     let mut lines = journal.lines();
     let (slots, workload, retained, interval_msec, demand) = match next(&mut lines, schema)? {
         Event::Start {
@@ -296,7 +301,8 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             // Retained is vsync-paced, as the peer refuses an interval.
             && (workload == WorkloadMode::Fresh || interval_msec.is_none())
             // Retirement journalling is the schema-7 fresh continuous arm only.
-            && (demand.is_none() || schema == 7) =>
+            && (demand.is_none() || schema == 7)
+            && (!matched_early || (demand.is_none() && ring_slots == 2)) =>
         {
             let retained = workload.check(retained_resources)?;
             (ring_slots, workload, retained, interval_msec, demand)
@@ -390,6 +396,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
     for frame in 1..=expected as u64 {
         let mut demand_floor = last;
         let mut submission_floor = last;
+        let mut demand_ceiling = u64::MAX;
         // Whether this frame's offer went through the mapped control ring.
         let mut mapped = false;
         if retained.is_none() {
@@ -427,6 +434,12 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
             }
             submission_floor = timing.released_usec;
             demand_floor = timing.offer_queued_usec.unwrap_or(submission_floor);
+            if matched_early {
+                // The peer timestamps the filled offer before sending demand and observes
+                // acceptance afterwards. Permit delivery can precede or follow acceptance.
+                demand_floor = timing.offer_queued_usec.unwrap_or(upload.begin_usec);
+                demand_ceiling = accepted_usec;
+            }
             mapped = timing.offer_queued_usec.is_some();
             copies.push(timing);
             result.uploads.push(AcceptedUpload {
@@ -486,7 +499,7 @@ pub(super) fn collect(journal: &str, expected: usize, schema: u64) -> Result<Jou
                     demand_usec,
                     received_usec,
                 } if generation == frame
-                    && demand_usec >= demand_floor
+                    && (demand_floor..=demand_ceiling).contains(&demand_usec)
                     && received_usec >= demand_usec =>
                 {
                     result.permits.push(PermitTiming {

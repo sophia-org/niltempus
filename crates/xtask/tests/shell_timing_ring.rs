@@ -960,3 +960,33 @@ fn retirement_records_stay_out_of_every_other_arm() {
         ring.demand.is_none() && ring.retirements.is_empty() && ring.permit_ttl_msec.is_empty()
     );
 }
+
+#[test]
+fn matched_control_binds_demand_to_its_upload_and_waits_for_both_results() {
+    use xtask::shell_timing::collect_matched_early_metrics;
+    let mut rows = sdk_rows();
+    for generation in 1..=3 {
+        let permit = 5 + 6 * (generation - 1);
+        rows[permit]["demand_usec"] = (100 * generation + 1).into();
+    }
+    assert!(collect_metrics(&encode(&rows), 3).is_err());
+    for received in [101, 105] {
+        rows[5]["received_usec"] = received.into();
+        assert!(collect_matched_early_metrics(&encode(&rows), 3).is_ok());
+    }
+    for (index, field, value) in [
+        (5, "demand_usec", 100),
+        (5, "demand_usec", 103),
+        (5, "received_usec", 100),
+        (5, "generation", 2),
+        (3, "resource_id", 2),
+        (6, "submitted_monotonic_usec", 102),
+    ] {
+        let mut invalid = rows.clone();
+        invalid[index][field] = value.into();
+        assert!(
+            collect_matched_early_metrics(&encode(&invalid), 3).is_err(),
+            "{field}"
+        );
+    }
+}

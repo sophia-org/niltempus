@@ -226,19 +226,31 @@ pub fn collect(journal: &str, expected: usize) -> Result<Vec<Offer>, String> {
 }
 
 pub fn collect_metrics(journal: &str, expected: usize) -> Result<Journal, String> {
-    collect_metrics_inner(journal, expected, false)
+    collect_metrics_inner(journal, expected, Capture::Default)
 }
 
 /// Parse only an explicitly requested terminal-only SFT capture.
 /// Ordinary collect_metrics still requires every Prepared notice.
 pub fn collect_terminal_frame_metrics(journal: &str, expected: usize) -> Result<Journal, String> {
-    collect_metrics_inner(journal, expected, true)
+    collect_metrics_inner(journal, expected, Capture::TerminalOnly)
+}
+
+/// The pinned CPU comparison peer issues demand while image acceptance is pending.
+pub fn collect_matched_early_metrics(journal: &str, expected: usize) -> Result<Journal, String> {
+    collect_metrics_inner(journal, expected, Capture::MatchedEarly)
+}
+
+#[derive(PartialEq)]
+enum Capture {
+    Default,
+    TerminalOnly,
+    MatchedEarly,
 }
 
 fn collect_metrics_inner(
     journal: &str,
     expected: usize,
-    terminal_only: bool,
+    capture: Capture,
 ) -> Result<Journal, String> {
     if journal.len() > MAX_BYTES as usize
         || !(1..=MAX_RECORDS).contains(&expected)
@@ -257,11 +269,16 @@ fn collect_metrics_inner(
     let start_schema = serde_json::from_str::<Schema>(start)
         .map_err(|e| e.to_string())?
         .schema;
+    let terminal_only = capture == Capture::TerminalOnly;
+    let matched_early = capture == Capture::MatchedEarly;
+    if matched_early && start_schema != 7 {
+        return Err("matched early demand requires schema 7".into());
+    }
     if terminal_only && start_schema != 8 {
         return Err("terminal-only capture requires SFT schema 8".into());
     }
     if matches!(start_schema, 5 | 7) {
-        return ring::collect(journal, expected, start_schema);
+        return ring::collect(journal, expected, start_schema, matched_early);
     }
     if start_schema == 8 {
         return frame::collect(journal, expected, terminal_only);

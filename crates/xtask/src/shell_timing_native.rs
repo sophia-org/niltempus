@@ -1349,7 +1349,9 @@ fn run_inner(
                 sha256(&bytes)
             )])
         }
-        [command, path, digest, output] if command == "run-native" => {
+        [command, path, digest, output]
+            if command == "run-native" || command == "replay-native-join" =>
+        {
             let bytes = bounded(Path::new(path), MAX_INPUT)?;
             if !hex(digest, 64) || sha256(&bytes) != *digest {
                 return Err("plan digest differs".into());
@@ -1357,6 +1359,24 @@ fn run_inner(
             let plan: Plan = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             if plan.schema != 1 || validate(&plan.request)? != plan.argv {
                 return Err("plan arguments differ".into());
+            }
+            if command == "replay-native-join" {
+                let run = Path::new(output);
+                if bounded(&run.join("plan.json"), MAX_INPUT)? != bytes
+                    || serde_json::from_slice::<serde_json::Value>(&bounded(
+                        &run.join("result.json"),
+                        MAX_INPUT,
+                    )?)
+                    .map_err(|e| e.to_string())?
+                        != serde_json::json!({"schema":1,"status":"captured_only","error":null})
+                {
+                    return Err("replay requires the original plan and a completed capture".into());
+                }
+                let capture = bounded(&run.join("session.log"), 64 * MAX_INPUT)?;
+                let (client, host) =
+                    split_capture(std::str::from_utf8(&capture).map_err(|e| e.to_string())?)?;
+                let report = joined_report(&plan, &capture, &client, &host)?;
+                return Ok(vec![report.to_string()]);
             }
             if plan.request.environment_readback != observer.is_some() {
                 return Err(
@@ -1438,67 +1458,7 @@ fn run_inner(
                 split_capture(std::str::from_utf8(&capture).map_err(|e| e.to_string())?)?;
             write(&stage.join("client.ndjson"), client.as_bytes())?;
             write(&stage.join("native.log"), host.as_bytes())?;
-            let metrics = if plan.request.frame_terminal_only {
-                crate::shell_timing::collect_terminal_frame_metrics(&client, plan.request.frames)?
-            } else {
-                crate::shell_timing::collect_metrics(&client, plan.request.frames)?
-            };
-            let peer_bytes = bounded(&plan.request.artifacts["peer-config"].path, MAX_INPUT)?;
-            if sha256(&peer_bytes) != plan.request.artifacts["peer-config"].sha256 {
-                return Err("peer configuration changed during capture".into());
-            }
-            validate_captured_config(&metrics, &plan.request, &peer_bytes)?;
-            let producer = validate_producer_receipt(
-                &plan.request,
-                &peer_bytes,
-                std::str::from_utf8(&capture).map_err(|e| e.to_string())?,
-            )?;
-            let offers = &metrics.offers;
-            let samples = crate::shell_timing::join(
-                &host,
-                offers,
-                plan.request.mode_millihz,
-                plan.request.frames,
-            )?;
-            validate_reference_timestamps(&metrics, &samples, plan.request.mode_millihz)?;
-            let counters = std::str::from_utf8(&capture).map_err(|e| e.to_string())?;
-            let progress = if plan.request.instrumentation == "progress" {
-                Some(crate::shell_progress::collect(counters)?)
-            } else {
-                if counters.contains("sophia_comparator_progress ") {
-                    return Err("progress diagnostics cannot supply cost or latency arms".into());
-                }
-                None
-            };
-            let costs = if plan.request.instrumentation == "progress" {
-                None
-            } else if !matches!(
-                plan.request.instrumentation.as_str(),
-                "none" | "capture-profile"
-            ) {
-                let report = crate::shell_timing_cost::measure_journal(
-                    counters,
-                    counters,
-                    &client,
-                    plan.request.frames,
-                )?;
-                if report.instrumentation != plan.request.instrumentation {
-                    return Err("counter mode differs from prepared instrumentation".into());
-                }
-                Some(report)
-            } else {
-                crate::shell_timing_cost::for_mode(&plan.request.instrumentation, counters, offers)?
-            };
-            let mut report = serde_json::json!({"schema":2,"verdict":"joined_only","instrumentation":plan.request.instrumentation,"offered":offers.len(),"samples":samples,"costs":costs,"journal":metrics,"progress":progress});
-            if let Some(producer) = producer {
-                report["producer"] = producer;
-            }
-            if let Some(timing) = &plan.request.external_timing {
-                report["external_timing"] =
-                    serde_json::to_value(timing).map_err(|e| e.to_string())?;
-                report["external_measurement_status"] =
-                    "frame_join_only_sampling_window_unproven".into();
-            }
+            let report = joined_report(&plan, &capture, &client, &host)?;
             write(
                 &stage.join("native-samples.json"),
                 &serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?,
@@ -1512,4 +1472,77 @@ fn run_inner(
             "expected prepare-native REQUEST NEW_PLAN or run-native PLAN SHA256 NEW_RUN_DIR".into(),
         ),
     }
+}
+
+fn joined_report(
+    plan: &Plan,
+    capture: &[u8],
+    client: &str,
+    host: &str,
+) -> Result<serde_json::Value, String> {
+    let peer_bytes = bounded(&plan.request.artifacts["peer-config"].path, MAX_INPUT)?;
+    if sha256(&peer_bytes) != plan.request.artifacts["peer-config"].sha256 {
+        return Err("peer configuration changed during capture".into());
+    }
+    let metrics = if plan.request.frame_terminal_only {
+        crate::shell_timing::collect_terminal_frame_metrics(client, plan.request.frames)?
+    } else if plan.request.reference_workload.is_none()
+        && !plan.request.frame_transactions
+        && plan.request.source == ImageSource::OwnedRing
+        && serde_json::from_slice::<PeerConfig>(&peer_bytes)
+            .map_err(|e| e.to_string())?
+            .matched_early
+            == Some(true)
+    {
+        crate::shell_timing::collect_matched_early_metrics(client, plan.request.frames)?
+    } else {
+        crate::shell_timing::collect_metrics(client, plan.request.frames)?
+    };
+    validate_captured_config(&metrics, &plan.request, &peer_bytes)?;
+    let producer = validate_producer_receipt(
+        &plan.request,
+        &peer_bytes,
+        std::str::from_utf8(capture).map_err(|e| e.to_string())?,
+    )?;
+    let offers = &metrics.offers;
+    let samples =
+        crate::shell_timing::join(host, offers, plan.request.mode_millihz, plan.request.frames)?;
+    validate_reference_timestamps(&metrics, &samples, plan.request.mode_millihz)?;
+    let counters = std::str::from_utf8(capture).map_err(|e| e.to_string())?;
+    let progress = if plan.request.instrumentation == "progress" {
+        Some(crate::shell_progress::collect(counters)?)
+    } else {
+        if counters.contains("sophia_comparator_progress ") {
+            return Err("progress diagnostics cannot supply cost or latency arms".into());
+        }
+        None
+    };
+    let costs = if plan.request.instrumentation == "progress" {
+        None
+    } else if !matches!(
+        plan.request.instrumentation.as_str(),
+        "none" | "capture-profile"
+    ) {
+        let report = crate::shell_timing_cost::measure_journal(
+            counters,
+            counters,
+            client,
+            plan.request.frames,
+        )?;
+        if report.instrumentation != plan.request.instrumentation {
+            return Err("counter mode differs from prepared instrumentation".into());
+        }
+        Some(report)
+    } else {
+        crate::shell_timing_cost::for_mode(&plan.request.instrumentation, counters, offers)?
+    };
+    let mut report = serde_json::json!({"schema":2,"verdict":"joined_only","instrumentation":plan.request.instrumentation,"offered":offers.len(),"samples":samples,"costs":costs,"journal":metrics,"progress":progress});
+    if let Some(producer) = producer {
+        report["producer"] = producer;
+    }
+    if let Some(timing) = &plan.request.external_timing {
+        report["external_timing"] = serde_json::to_value(timing).map_err(|e| e.to_string())?;
+        report["external_measurement_status"] = "frame_join_only_sampling_window_unproven".into();
+    }
+    Ok(report)
 }

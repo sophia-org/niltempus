@@ -41,6 +41,7 @@ const USAGE: &str = "usage:
   xtask shell-timing bind-processes REQUEST_JSON
   xtask shell-timing receive-environment SOCKET_PATH DURATION_MS
   xtask shell-timing prepare-native REQUEST_JSON NEW_PLAN
+  xtask shell-timing replay-native-join PLAN_JSON PLAN_SHA256 CAPTURE_DIR
   xtask shell-timing run-native PLAN_JSON PLAN_SHA256 NEW_RUN_DIR
   xtask shell-timing join HOST_LOG CLIENT_JSON MODE_MILLIHZ EXPECTED_OFFERS
   xtask panel --probe --renderer=software --quickshell=/ABS --wm=/ABS --sophia=/ABS [--display=:N] [--output=/ABS/NEW]
@@ -122,7 +123,7 @@ fn run(arguments: &[String]) -> Result<Vec<String>, String> {
         }
         if matches!(
             arguments.get(1).map(String::as_str),
-            Some("prepare-native" | "run-native")
+            Some("prepare-native" | "run-native" | "replay-native-join")
         ) {
             return xtask::shell_timing_native::run(&arguments[1..]);
         }
