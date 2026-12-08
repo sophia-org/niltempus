@@ -39,16 +39,20 @@ fn default_cpu_mode_and_explicit_legacy_are_both_bounded() {
 }
 #[test]
 fn pixels_match_the_held_shade_workload_and_keep_alpha_opaque() {
-    for generation in [1, 127, 128, 129, 2120] {
-        let mut pixels = vec![0xa5; 1920 * 24 * 4];
-        fill_cpu(&mut pixels, generation);
-        assert!(pixels.chunks_exact(4).all(|p| p
-            == [
-                (generation % 128) as u8,
-                (generation % 128) as u8,
-                (generation % 128) as u8,
-                255
-            ]));
+    let mut guarded = [0xa5; 46];
+    for generation in 0..256 {
+        for length in [0, 4, 12, 16, 32, 44] {
+            guarded.fill(0xa5);
+            fill_cpu(&mut guarded[1..1 + length], generation);
+            let shade = (generation % 128) as u8;
+            assert!(
+                guarded[1..1 + length]
+                    .chunks_exact(4)
+                    .all(|pixel| pixel == [shade, shade, shade, 255])
+            );
+            assert_eq!(guarded[0], 0xa5);
+            assert!(guarded[1 + length..].iter().all(|&v| v == 0xa5));
+        }
     }
 }
 
