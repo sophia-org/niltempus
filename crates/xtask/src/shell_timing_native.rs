@@ -293,8 +293,9 @@ impl PeerConfig {
                 || self.defer_journal.is_some()
                 || self.retire_on_present.is_some()
                 || self.capture_profile
-                || self.terminal_only.is_some()
-                || self.lean.is_some()
+                || ((self.terminal_only.is_some() || self.lean.is_some())
+                    && (self.frame_transactions, self.terminal_only, self.lean)
+                        != (Some(true), Some(true), Some(true)))
                 || self.demand_with_retire.is_some()
                 || self.interval_msec.is_some()
                 || self.workload != WorkloadMode::Fresh)

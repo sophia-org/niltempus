@@ -1790,6 +1790,9 @@ fn lean_requires_terminal_only_and_paired_peer_permission() {
         config.to_string().as_bytes(),
     )
     .unwrap();
+    config["matched_early"] = true.into();
+    f.put("peer-config", config.to_string().as_bytes(), false);
+    assert_eq!(validate(&f.request).unwrap(), lean);
     f.request.frame_lean = false;
     assert!(
         xtask::shell_timing_native::validate_captured_config(
