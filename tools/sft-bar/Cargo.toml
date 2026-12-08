@@ -8,6 +8,7 @@ publish = false
 [workspace]
 
 [features]
+default = ["experimental-frame-transactions"]
 experimental-frame-transactions = []
 
 [dependencies]
@@ -21,11 +22,11 @@ sophia-9p-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs"
 sophia-image-producer = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
 
 [dev-dependencies]
-host-protocol = { package = "sophia-protocol", git = "https://github.com/sophia-org/sophia.git", rev = "9406f7219f7e1a39195a14dd5e4eede8ef227982" }
-sophia-config = { git = "https://github.com/sophia-org/sophia.git", rev = "9406f7219f7e1a39195a14dd5e4eede8ef227982" }
-sophia-session = { git = "https://github.com/sophia-org/sophia.git", rev = "9406f7219f7e1a39195a14dd5e4eede8ef227982", features = ["experimental-native-frame-transaction"] }
-sophia-runtime = { git = "https://github.com/sophia-org/sophia.git", rev = "9406f7219f7e1a39195a14dd5e4eede8ef227982", features = ["experimental-native-frame-transaction"] }
-sophia-9p = { git = "https://github.com/sophia-org/sophia.git", rev = "9406f7219f7e1a39195a14dd5e4eede8ef227982" }
+host-protocol = { package = "sophia-protocol", git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077" }
+sophia-config = { git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077" }
+sophia-session = { git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077", features = ["experimental-native-frame-transaction", "panel-control-ring"] }
+sophia-runtime = { git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077", features = ["experimental-native-frame-transaction"] }
+sophia-9p = { git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077" }
 
 [profile.dev]
 debug = "line-tables-only"

@@ -7,27 +7,24 @@ log records. Short writes and errors follow `write_all`; this is not a general
 atomicity guarantee for every sink. Native comparisons use this peer in both
 arms. Record bytes, workload and protocol are unchanged; no CPU saving is claimed.
 
-A separate, default-off SFT experiment. The existing `gpu-bar/dma` executable,
-including its GPU and W2 modes, is unchanged. This workspace pins the same SDK
-as the real Lom SFT implementation and does not retarget the root runner.
+The standard CPU reference build requests revision 13 on the mapped control
+ring. The host must be built with `experimental-native-frame-transaction` and
+independently grant that mode to the authenticated, GPU-denied bar. The peer
+refuses a failed negotiation.
 
 ```sh
-cargo-slot niltempus cargo test --manifest-path tools/sft-bar/Cargo.toml --all-features --locked
-cargo-slot niltempus cargo clippy --manifest-path tools/sft-bar/Cargo.toml --all-features --all-targets --locked -- -D warnings
+cargo-slot niltempus cargo build --release --locked --manifest-path tools/sft-bar/Cargo.toml
 ```
 
-The peer uses the existing authenticated launch fd, files transport and two-slot
-owned ring. Its config is the held CPU recipe:
+Set the CPU reference component configuration to [cpu-panel.json](cpu-panel.json) for the qualified 60 Hz workload.
 
-```json
-{"wire":"files","source":"owned_ring","producer":"cpu","ring_slots":2,"output":1,"frames":2120,"height":24,"hold_msec":60000}
-```
-
-That selects r10. Adding `"frame_transactions":true` requires the
-`experimental-frame-transactions` build feature and requests exactly r13/bit18.
-The native owner must independently permit SFT. Unsupported modes, unknown keys
-and a missing owner/build permission refuse; there is no implicit downgrade.
-There is no GPU, W2 or instrumented mode in this executable.
+`matched_early` requires mapped control and defers journal formatting until
+after the counted interval. For the matched revision 10 control, set
+`frame_transactions` to false and keep `matched_early` true. Existing
+configurations that omit the revision select 13 with the standard build.
+Building with `--no-default-features` selects 10 when the field is absent
+and rejects an explicit request for 13. GPU, terminal-only and lean modes
+have separate admission rules.
 
 Both paths use exactly the held `shade_mod128_a255` CPU fill, two alternating
 resource IDs, one opaque placement and one outstanding frame. The legacy path

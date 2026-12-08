@@ -1,8 +1,11 @@
 use super::*;
 const CONFIG: &str = r#"{"wire":"files","source":"owned_ring","producer":"cpu","ring_slots":2,"output":1,"frames":2120,"height":24,"hold_msec":60000}"#;
 #[test]
-fn mode_is_explicit_and_the_workload_is_bounded() {
-    assert!(!Config::parse(CONFIG).unwrap().frame_transactions);
+fn default_cpu_mode_and_explicit_legacy_are_both_bounded() {
+    assert_eq!(
+        Config::parse(CONFIG).unwrap().frame_transactions,
+        cfg!(feature = "experimental-frame-transactions")
+    );
     let mut value: serde_json::Value = serde_json::from_str(CONFIG).unwrap();
     value["frame_transactions"] = true.into();
     assert_eq!(
@@ -10,6 +13,11 @@ fn mode_is_explicit_and_the_workload_is_bounded() {
         cfg!(feature = "experimental-frame-transactions")
     );
     value["frame_transactions"] = false.into();
+    assert!(
+        !Config::parse(&value.to_string())
+            .unwrap()
+            .frame_transactions
+    );
     for (key, bad) in [
         ("frame_transactions", serde_json::json!("true")),
         ("frame_transactions", serde_json::json!(null)),
@@ -48,6 +56,7 @@ fn pixels_match_the_held_shade_workload_and_keep_alpha_opaque() {
 fn terminal_only_is_explicit_and_cannot_weaken_to_legacy() {
     let mut value: serde_json::Value = serde_json::from_str(CONFIG).unwrap();
     assert!(!Config::parse(CONFIG).unwrap().terminal_only);
+    value["frame_transactions"] = false.into();
     value["terminal_only"] = true.into();
     assert!(Config::parse(&value.to_string()).is_err());
     value["frame_transactions"] = true.into();

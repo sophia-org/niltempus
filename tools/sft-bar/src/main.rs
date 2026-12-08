@@ -35,7 +35,7 @@ struct Config {
     frames: u64,
     height: u32,
     hold_msec: u64,
-    #[serde(default)]
+    #[serde(default = "default_frame_transactions")]
     frame_transactions: bool,
     #[serde(default)]
     matched_early: bool,
@@ -44,6 +44,10 @@ struct Config {
     #[serde(default)]
     lean: bool,
 }
+fn default_frame_transactions() -> bool {
+    cfg!(feature = "experimental-frame-transactions")
+}
+
 impl Config {
     fn parse(text: &str) -> Result<Self> {
         let config: Self = serde_json::from_str(text)?;

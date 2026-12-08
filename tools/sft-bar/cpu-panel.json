@@ -1,0 +1,12 @@
+{
+  "wire": "files",
+  "output": 1,
+  "frames": 2120,
+  "height": 24,
+  "hold_msec": 60000,
+  "source": "owned_ring",
+  "ring_slots": 2,
+  "producer": "cpu",
+  "frame_transactions": true,
+  "matched_early": true
+}
