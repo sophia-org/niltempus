@@ -98,6 +98,22 @@ domain_record='sophia_shell_gpu_domain schema=1 status=observed observation_id=0
 parent_record='sophia_shell_gpu_domain_parent schema=1 status=bound protected=true observation_id=0123456789abcdef0123456789abcdef grant_epoch=1 device_major=226 device_minor=128 peer_pid=42 supervisor_pid=41'
 { printf '%s\n' "$domain_record" "$parent_record"; cat "$work/gpu.log"; } > "$work/domain.log"
 "$ROOT_DIR/tools/verify_lom_gpu_content_hardware_proof.sh" --require-domain "$work/domain.log" >/dev/null
+verifier="$ROOT_DIR/tools/verify_lom_gpu_content_hardware_proof.sh"
+sed -e 's/revision=6/revision=10/g' -e 's/capabilities=0x783/capabilities=0x8783/' \
+    -e 's/inherited_sockets=none/inherited_sockets=launch-auth-only/' "$work/domain.log" > "$work/auth.log"
+"$verifier" --authenticated-owned-ring "$work/auth.log" >/dev/null
+for mutation in 's/transport schema=1 wire=9p2000.L revision=10/transport schema=1 wire=9p2000.L revision=6/' \
+    's/capabilities=0x8783/capabilities=0x783/' 's/launch-auth-only/none/' '/^sophia_shell_gpu_domain_parent /d'; do
+    sed "$mutation" "$work/auth.log" > "$work/auth-mutant.log"
+    if "$verifier" --authenticated-owned-ring "$work/auth-mutant.log" >/dev/null 2>&1; then
+        echo "authenticated verifier accepted $mutation" >&2
+        exit 1
+    fi
+done
+if "$verifier" --require-domain "$work/auth.log" >/dev/null 2>&1; then
+    echo "legacy verifier accepted the authenticated receipt" >&2
+    exit 1
+fi
 if "$ROOT_DIR/tools/verify_lom_gpu_content_hardware_proof.sh" --require-domain "$work/gpu.log" >/dev/null 2>&1; then
     echo 'domain proof accepted a missing observation' >&2
     exit 1
@@ -268,4 +284,4 @@ python3 -B -m unittest discover -s "$ROOT_DIR/tools/probes/lom_workload/tests"
 
 python3 -B -m unittest discover -s "$ROOT_DIR/tools/probes/native_launcher/tests"
 
-echo "lom_gpu_content_verifiers schema=1 status=pass mutations=$(( ${#gpu_mutations[@]} + 12 )) structured_events=true pre_takeover_proof=true sequential_renders=2 workload_verifier=true launcher_smoke_verifier=true"
+echo "lom_gpu_content_verifiers schema=1 status=pass mutations=$(( ${#gpu_mutations[@]} + 17 )) structured_events=true pre_takeover_proof=true sequential_renders=2 workload_verifier=true launcher_smoke_verifier=true"

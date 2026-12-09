@@ -6,7 +6,7 @@
 # `sophia_shell_gpu_content_hardware_proof schema=2` record is gone. Every
 # Lom-specific expectation (256x24 top panel on a 256x64 output, presented
 # then renderer-failed, the client exits, discrete input granted, the full
-# surface raster, revision 6 with capabilities 0x783) lives here.
+# surface raster and the selected transport revision) lives here.
 #
 # Claims, stated precisely: pixels=full_surface_raster proves only that the
 # requested pattern crossed Sophia's content path. That the pixels were drawn
@@ -18,12 +18,21 @@ set -f
 export LC_ALL=C
 
 require_domain=false
-if [[ ${1:-} == --require-domain ]]; then
-    require_domain=true
-    shift
-fi
+expected_revision=6
+expected_capabilities=0x783
+expected_sockets=none
+case ${1:-} in
+    --require-domain) require_domain=true; shift ;;
+    --authenticated-owned-ring)
+        require_domain=true
+        expected_revision=10
+        expected_capabilities=0x8783
+        expected_sockets=launch-auth-only
+        shift
+        ;;
+esac
 if [[ $# -ne 1 || ! -f "$1" ]]; then
-    echo "usage: $0 [--require-domain] EVIDENCE_LOG" >&2
+    echo "usage: $0 [--require-domain|--authenticated-owned-ring] EVIDENCE_LOG" >&2
     exit 2
 fi
 
@@ -64,7 +73,7 @@ bounded_unsigned() {
 }
 
 [[ "$(field "$transport" schema)" == 1 && "$(field "$transport" wire)" == 9p2000.L \
-    && "$(field "$transport" revision)" == 6 ]] || { echo "Lom did not negotiate the 9P content contract" >&2; exit 1; }
+    && "$(field "$transport" revision)" == "$expected_revision" ]] || { echo "Lom did not negotiate the 9P content contract" >&2; exit 1; }
 transport_epoch=$(field "$transport" epoch)
 bounded_unsigned "$transport_epoch" 18446744073709551615 "transport epoch"
 transport_line=$(grep -n '^lom_shell_transport ' "$log" | cut -d: -f1)
@@ -140,7 +149,7 @@ esac
 [[ "$adapter_render_major" == "$device_major" ]] || { echo "Lom adapter render major disagrees with the grant" >&2; exit 1; }
 [[ "$adapter_render_minor" == "$device_minor" ]] || { echo "Lom adapter render minor disagrees with the grant" >&2; exit 1; }
 [[ "$protected" == true ]] || { echo "proof did not establish protected launch" >&2; exit 1; }
-[[ "$revision" == 6 && "$capabilities" == 0x783 ]] || { echo "proof negotiated the wrong shell contract" >&2; exit 1; }
+[[ "$revision" == "$expected_revision" && "$capabilities" == "$expected_capabilities" ]] || { echo "proof negotiated the wrong shell contract" >&2; exit 1; }
 for extent in \
     "$output_width:output width" "$output_height:output height" \
     "$width:surface width" "$height:surface height" "$renders:render count"; do
@@ -225,7 +234,7 @@ if "$require_domain" || [[ "$domain_count" != 0 ]]; then
     compare_identity "$(field "$domain" device_minor)" "$complete_minor" domain_minor
     for expected in dri_entries=1 device_inventory=bounded input_absent=true \
         x11_socket_dir_absent=true user_runtime_dir_absent=true \
-        display_environment_absent=true inherited_devices=none inherited_sockets=none; do
+        display_environment_absent=true inherited_devices=none "inherited_sockets=$expected_sockets"; do
         compare_identity "$(field "$domain" "${expected%%=*}")" "${expected#*=}" "${expected%%=*}"
     done
 fi
