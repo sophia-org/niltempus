@@ -73,7 +73,7 @@
         cargoArtifacts = craneLib.buildDepsOnly xtaskArgs;
       });
 
-      sophiaPackage = sophia.packages.${system}.sophia;
+      sophiaPackage = sophia.packages.${system}.sophia-readback;
       hagiaPackage = hagia.packages.${system}.default;
       narthexPackage = narthex.packages.${system}.default;
       provlitaPackage = import ./nix/provlita.nix {
@@ -117,7 +117,7 @@
         dockConfig = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop/provlita.kdl";
       });
       components = {
-        lom = "${lom.packages.${system}.default}/bin/lom";
+        lom = "${lom.packages.${system}.lom-lean}/bin/lom";
         bemenu-sophia = "${bemenu.packages.${system}.bemenu-sophia}/bin/bemenu-sophia";
         kleis = "${kleis.packages.${system}.default}/bin/kleis";
       } // lib.optionalAttrs withDock { provlita = "${provlitaPackage}/bin/provlita"; };

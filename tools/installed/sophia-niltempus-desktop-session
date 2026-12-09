@@ -26,4 +26,5 @@ export SOPHIA_HAGIA_BIN="$wm"
 export SOPHIA_WM_BIN="$wm"
 export SOPHIA_INSTALLED_ATTEMPT_MODE=hagia
 export PATH="$release/bin:$release/target/release:$PATH"
-exec "$release/bin/sophia-hagia-session" "--wm-process=$wm" "--wm-transport=9p2000.L" "$@"
+exec "$release/bin/sophia-hagia-session" "--wm-process=$wm" "--wm-transport=9p2000.L" \
+    --experimental-native-frame-transaction --experimental-native-frame-terminal-only --experimental-native-frame-lean "$@"

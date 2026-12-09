@@ -137,10 +137,10 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796386126,
-        "narHash": "sha256-0mmFLGLwBUQ4I1K2OHyjCsGz7/ZyWAw/ZInQzWEd6I4=",
+        "lastModified": 1796784955,
+        "narHash": "sha256-0liZJv3OKFcro+4M0SbI4RJ5IWk4YfhyexCT+xivYsA=",
         "ref": "master",
-        "rev": "90c92fb0dabde06a388cee4c22ccd95ca028507d",
+        "rev": "9f33431ae86c7a48d013fc6267392f9b303dddd6",
         "revCount": 89,
         "type": "git",
         "url": "file:///home/niltempus/dev/lom"
@@ -307,10 +307,10 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1796296831,
-        "narHash": "sha256-HZ3rIpjvBkTpVwesVzcYhMzEosu9+MhU14yulKPiyrs=",
+        "lastModified": 1796785032,
+        "narHash": "sha256-19inpWUtP5A1l+vXSMmYeMzLepnuh8hCQiI2pexXTWc=",
         "ref": "master",
-        "rev": "2836d95e0f0a8e0a21040c4fd4fed8f47e5fae5a",
+        "rev": "497af6051c7ae7d201f8b299ca3dd6b4440b1446",
         "revCount": 5941,
         "type": "git",
         "url": "file:///home/niltempus/dev/sophia"
