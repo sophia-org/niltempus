@@ -8,5 +8,7 @@
   "ring_slots": 2,
   "producer": "cpu",
   "frame_transactions": true,
-  "matched_early": true
+  "matched_early": true,
+  "terminal_only": true,
+  "lean": true
 }

@@ -16,11 +16,17 @@ refuses a failed negotiation.
 cargo-slot niltempus cargo build --release --locked --manifest-path tools/sft-bar/Cargo.toml
 ```
 
-Set the CPU reference component configuration to [cpu-panel.json](cpu-panel.json) for the qualified 60 Hz workload.
+The qualified 60 Hz CPU panel uses lean revision 13. Use the
+[reference preset](cpu-panel.json) and grant all three options in the Session
+invocation: `--experimental-native-frame-transaction`,
+`--experimental-native-frame-terminal-only` and `--experimental-native-frame-lean`.
+Six paired hardware runs measured 383.25 µs/frame combined, down from 558.22
+with ordinary revision 13 on the same 1920×24 panel.
 
 `matched_early` requires mapped control and defers journal formatting until
-after the counted interval. For the matched revision 10 control, set
-`frame_transactions` to false and keep `matched_early` true. Existing
+after the counted interval. For the ordinary revision 13 control, remove
+`terminal_only` and `lean` from the preset. For the matched revision 10
+control, also set `frame_transactions` to false. Existing
 configurations that omit the revision select 13 with the standard build.
 Building with `--no-default-features` selects 10 when the field is absent
 and rejects an explicit request for 13. GPU, terminal-only and lean modes
@@ -39,7 +45,8 @@ stream credit and correlation; this peer does not implement a second ledger.
 
 Legacy remains schema 7. SFT is schema 8 and has no `permit` records. Both carry
 start/ring_ready, ring_offer, ring_accepted, slot_released, offer, terminal and end.
-SFT adds exactly one frame_opened, one frame_prepared per frame, frame_retired
+SFT adds exactly one frame_opened, one frame_prepared per frame in ordinary
+revision 13 (zero in terminal-only mode), frame_retired
 for each predecessor, and one frame_closed. A frame_retired carries its successor
 candidate generation, exact predecessor ID/version and observation time. The end
 counters require zero explicit retires and N-1 predecessor releases.
