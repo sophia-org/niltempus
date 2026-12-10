@@ -58,9 +58,10 @@ login does. The build cannot read your home directory, so in that check each
 component's configuration file is an empty stand-in; only its presence is
 checked there.
 
-On Crunch, HDMI-A-2 on the integrated GPU starts focused at 1920×1080,
-60 Hz, with workspaces 1 through 3. The Radeon drives DP-2 to its right at
-2560×1440, 120 Hz, with workspaces 4 through 6. Both named outputs are on
+On Crunch, the Radeon drives the primary Dell on DP-2 at 2560×1440,
+120 Hz. It starts focused with workspaces 1 through 3. The integrated GPU
+drives HDMI-A-2 to its right at 1920×1080, 60 Hz, with workspaces 4
+through 6. Both named outputs are on
 seat0 and identified by their GPU's PCI path. Adaptive availability keeps
 the desktop usable when a monitor is disconnected.
 

@@ -319,22 +319,22 @@ input {
 output {
     availability "adaptive"
     fallback-policy-key 1
-    named HDMI-A-2 {
-        gpu "pci-0000:16:00.0"
+    named DP-2 {
+        gpu "pci-0000:03:00.0"
         policy-key 1
-        mode "1920x1080@60"
+        mode "2560x1440@120"
         scale 1
         position 0 0
         enabled #true
         focus-at-startup #true
         vrr 0
     }
-    named DP-2 {
-        gpu "pci-0000:03:00.0"
+    named HDMI-A-2 {
+        gpu "pci-0000:16:00.0"
         policy-key 2
-        mode "2560x1440@120"
+        mode "1920x1080@60"
         scale 1
-        position 1920 0
+        position 2560 0
         enabled #true
         vrr 0
     }
