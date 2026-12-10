@@ -58,12 +58,11 @@ login does. The build cannot read your home directory, so in that check each
 component's configuration file is an empty stand-in; only its presence is
 checked there.
 
-The daily layout prefers DP-1 at 2560x1440, 120 Hz, with workspaces 1 through 6.
-Its adaptive output policy resolves available outputs before activating heads.
-If the preferred output is absent, one eligible connected output receives the
-desktop and workspace affinity 1. The current fallback is retained while it
-remains eligible; DP-1's return restores its preferences and affinity. Other
-unnamed outputs remain disabled ordinarily, and HDMI-A-2 is explicitly disabled.
+On Crunch, HDMI-A-2 on the integrated GPU starts focused at 1920×1080,
+60 Hz, with workspaces 1 through 3. The Radeon drives DP-2 to its right at
+2560×1440, 120 Hz, with workspaces 4 through 6. Both named outputs are on
+seat0 and identified by their GPU's PCI path. Adaptive availability keeps
+the desktop usable when a monitor is disconnected.
 
 Unsupported preferences use advertised safe settings without changing the
 profile. A fallback normally uses the monitor's preferred timing with VRR off.
@@ -73,13 +72,6 @@ With no usable output, startup waits before launching applications; a running
 session retains its application and workspace state while waiting for return.
 A settings reload that would leave a working desktop without an output is
 declined. These paths still need attended acceptance on the installed release.
-
-The session also excludes the development GPU by its exact udev identity,
-`pci-0000:16:00.0`, before opening KMS or render nodes. This is separate from
-disabling a connector. Keep the host's iGPU seat1 rule as well; the profile
-exclusion only narrows which devices this desktop may use. Another KMS session
-still needs separate card and seat/VT ownership. The profile and the Sophia
-version that understands it must be released together.
 
 ## Installing
 

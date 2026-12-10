@@ -260,8 +260,6 @@ shortcut {
 }
 session {
     window-manager "@hagia@"
-    // The only connected monitor is on the integrated GPU.
-    exclude-gpu "pci-0000:03:00.0"
     // Admits host scripting for WM reloads.
     control "host-admin"
     application "terminal" { exec "/usr/bin/kitty"; }
@@ -329,6 +327,15 @@ output {
         position 0 0
         enabled #true
         focus-at-startup #true
+        vrr 0
+    }
+    named DP-2 {
+        gpu "pci-0000:03:00.0"
+        policy-key 2
+        mode "2560x1440@120"
+        scale 1
+        position 1920 0
+        enabled #true
         vrr 0
     }
     named DP-1 { enabled #false; }
