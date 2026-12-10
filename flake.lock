@@ -114,11 +114,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792551251,
-        "narHash": "sha256-Bt03aiBZjipriVIW26rt/kWPuDcpsKYHhgctQbtNiDc=",
+        "lastModified": 1796941568,
+        "narHash": "sha256-7RWVJ6szxzYvQyNTsfFWHvkV85mGw6M4evGoMWrI0II=",
         "owner": "sophia-org",
         "repo": "kleis",
-        "rev": "0907d29e2b82b686544a0bccf3a3461222b647b1",
+        "rev": "192c6cb43c03d032df0f2423a52d96ade048fb86",
         "type": "github"
       },
       "original": {
