@@ -93,12 +93,13 @@
         ]
       },
       "locked": {
-        "lastModified": 1791930048,
-        "narHash": "sha256-WMYIsK2vE1udYDrnhSO67GfZ0jQVvjZkLBoYYb3e4Ns=",
-        "owner": "sophia-org",
-        "repo": "hagia",
-        "rev": "2ba92d984d0317ced163c1137d9641fddfce226d",
-        "type": "github"
+        "lastModified": 1797028015,
+        "narHash": "sha256-z79M0b92QkYlapBVagkrGVONVf+cHcmsGqNv/0bmQK8=",
+        "ref": "master",
+        "rev": "3a3e0ecfdeeab0fe495124948804b1b4e51dbf8e",
+        "revCount": 326,
+        "type": "git",
+        "url": "file:///home/niltempus/dev/hagia"
       },
       "original": {
         "owner": "sophia-org",
