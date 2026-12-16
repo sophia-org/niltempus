@@ -86,7 +86,9 @@ fn run_with_journal(
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut host = host::Host::default();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        while !peer.is_finished() {
+        loop {
+            // Always exercise the last turn that can race the final receipt.
+            let finished = peer.is_finished();
             assert!(
                 Instant::now() < deadline,
                 "reference peer progress deadline"
@@ -101,12 +103,15 @@ fn run_with_journal(
                     .with_connection(key, |t| host.turn(t, now, height))
                     .unwrap();
             }
+            if finished {
+                break;
+            }
             std::thread::sleep(Duration::from_millis(1));
         }
     }));
     owner.close(key).unwrap();
     // Disconnect also wakes a producer whose bounded wait outlived a failed assertion.
-    let peer_result = peer.join().unwrap();
+    let peer_result = peer.join().unwrap().map(drop);
     let shown = std::mem::take(&mut host.shown);
     let demands = host.demands;
     drop(host);
@@ -141,7 +146,7 @@ fn start(
     terminal_only: bool,
     lean: bool,
     matched_early: bool,
-) -> std::thread::JoinHandle<std::result::Result<(), String>> {
+) -> std::thread::JoinHandle<std::result::Result<crate::Wire, String>> {
     std::thread::spawn(move || {
         use crate::*;
         use sophia_9p_client::pipeline::{Pipeline, PipelineLimits, Reply};
@@ -208,6 +213,8 @@ fn start(
             terminal_only,
             lean,
         };
-        run_connected(&mut wire, &config, socket.as_os_str()).map_err(|e| e.to_string())
+        run_connected(&mut wire, &config, socket.as_os_str()).map_err(|e| e.to_string())?;
+        // Keep the socket open through the owner's last turn and explicit close.
+        Ok(wire)
     })
 }
