@@ -199,13 +199,6 @@ impl Peer {
                     fill_cpu(pixels, generation);
                     begin_usec = clock_usec();
                 })?;
-        crate::prepare_log::write(
-            &mut std::io::stderr().lock(),
-            generation,
-            resource.id,
-            fill_start_usec,
-            begin_usec,
-        )?;
         let slot = u64::from(
             client
                 .image_ring_offer(offer)

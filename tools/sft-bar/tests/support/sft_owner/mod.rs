@@ -9,6 +9,7 @@ use std::{
 };
 mod authority;
 mod host;
+mod receipts;
 
 #[test]
 fn both_protocols_present_identical_cpu_frames_and_drain_the_owner() {
@@ -24,6 +25,16 @@ fn both_protocols_present_identical_cpu_frames_and_drain_the_owner() {
 }
 
 fn run(height: u32, sft: bool, terminal_only: bool, lean: bool) -> Vec<Vec<u8>> {
+    run_with_journal(height, sft, terminal_only, lean, false)
+}
+
+fn run_with_journal(
+    height: u32,
+    sft: bool,
+    terminal_only: bool,
+    lean: bool,
+    matched_early: bool,
+) -> Vec<Vec<u8>> {
     let directory = std::env::temp_dir().join(format!(
         "sft-bar-{}-{height}-{sft}-{terminal_only}-{lean}",
         std::process::id()
@@ -70,6 +81,7 @@ fn run(height: u32, sft: bool, terminal_only: bool, lean: bool) -> Vec<Vec<u8>> 
         sft,
         terminal_only,
         lean,
+        matched_early,
     );
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut host = host::Host::default();
@@ -128,6 +140,7 @@ fn start(
     sft: bool,
     terminal_only: bool,
     lean: bool,
+    matched_early: bool,
 ) -> std::thread::JoinHandle<std::result::Result<(), String>> {
     std::thread::spawn(move || {
         use crate::*;
@@ -182,7 +195,7 @@ fn start(
         .map_err(|e| e.to_string())?;
         let mut wire = Wire { client };
         let config = Config {
-            matched_early: false,
+            matched_early,
             wire: "files".into(),
             source: "owned_ring".into(),
             producer: "cpu".into(),

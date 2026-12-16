@@ -224,13 +224,6 @@ pub fn frame(
             },
         )
         .map_err(|e| format!("ring upload: {e:?}"))?;
-    crate::prepare_log::write(
-        &mut std::io::stderr().lock(),
-        generation,
-        resource.id,
-        fill_start_usec,
-        begin_usec,
-    )?;
     let slot = u64::from(
         wire.client
             .image_ring_offer(offer)

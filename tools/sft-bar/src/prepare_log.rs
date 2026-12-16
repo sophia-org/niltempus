@@ -1,7 +1,26 @@
 //! Preparation receipt shared by the legacy and SFT paths.
+use crate::ring_journal::Event;
 use std::io::{self, Write};
 
-pub(super) fn write(
+pub(super) fn write_offer(output: &mut impl Write, event: &Event<'_>) -> io::Result<()> {
+    let Event::RingOffer {
+        upload,
+        fill_start_usec,
+        ..
+    } = event
+    else {
+        return Ok(());
+    };
+    write(
+        output,
+        upload.candidate_generation,
+        upload.resource_id,
+        *fill_start_usec,
+        upload.begin_usec,
+    )
+}
+
+fn write(
     output: &mut impl Write,
     generation: u64,
     resource_id: u64,

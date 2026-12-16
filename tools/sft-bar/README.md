@@ -24,13 +24,48 @@ Six paired hardware runs measured 383.25 µs/frame combined, down from 558.22
 with ordinary revision 13 on the same 1920×24 panel.
 
 `matched_early` requires mapped control and defers journal formatting until
-after the counted interval. For the ordinary revision 13 control, remove
+after the counted interval. Each ring offer supplies its own preparation
+receipt at drain time, after the `frame_journal_dump` marker. A failed or
+interrupted run before the drain can lose both receipts. A failed write
+during the drain fails the run. Streaming configurations emit preparation
+when they emit the offer. The owner test checks both modes on revisions
+10 and 13 against the original resource IDs and timestamps.
+
+For the ordinary revision 13 control, remove
 `terminal_only` and `lean` from the preset. For the matched revision 10
 control, also set `frame_transactions` to false. Existing
 configurations that omit the revision select 13 with the standard build.
 Building with `--no-default-features` selects 10 when the field is absent
 and rejects an explicit request for 13. GPU, terminal-only and lean modes
 have separate admission rules.
+
+### Keeping producer costs visible
+
+The normal suite checks receipt timing and values against the Session
+owner. For changes to the SDK drive loop or the panel journal, also run
+the work-count check on a separate x86-64 Linux guest capture. Use lean
+revision 13, mapped control, matched early demand and 2,120 frames at
+60 Hz. Verify the peer PID, complete presentations, predecessor releases,
+monotonic DRM timestamps and zero trace loss before interpreting counts.
+
+Save the uncompressed tracefs text with `raw_syscalls:sys_exit` filtered
+to the producer TID and the trace clock set to `mono` as `panel.trace`.
+In `panel.args` put three space-separated integers on one line, the TID
+and the DRM presentation times in microseconds for frames 120 and 2,120
+(one-based, start inclusive, end exclusive). Capture on both sides of
+this window. Run from this directory.
+
+```sh
+PANEL_TRACE_BASE=/path/to/panel cargo-slot niltempus cargo test --locked --test producer_budget -- --ignored
+```
+
+The guest candidate measured three empty notification reads per frame
+and zero journal writes during the window. The check allows four empty
+reads per frame on average, requires evidence of notification traffic
+and rejects any write or writev during the window. It measures this
+specific workload. Keep paired hardware CPU and p99 latency comparisons
+separate, with tracing disabled. Recheck the control as well as the
+candidate whenever the build or SDK revision changes.
 
 Both paths use exactly the held `shade_mod128_a255` CPU fill, two alternating
 resource IDs, one opaque placement and one outstanding frame. The legacy path

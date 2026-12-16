@@ -127,7 +127,12 @@ impl Record {
         let mut output = std::io::stdout().lock();
         match self {
             Self::Shared(schema, e) => journal::write(&mut output, schema, e)?,
-            Self::Ring(schema, e) => ring_journal::write(&mut output, e, schema)?,
+            Self::Ring(schema, e) => {
+                // Preparation and upload describe the same fill. Derive both
+                // from the one bounded record, at the same drain boundary.
+                prepare_log::write_offer(&mut std::io::stderr(), &e)?;
+                ring_journal::write(&mut output, e, schema)?;
+            }
             Self::Frame(e) => sft::write_event(e, &mut output)?,
         }
         Ok(())
