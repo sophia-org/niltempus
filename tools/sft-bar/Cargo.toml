@@ -15,11 +15,11 @@ experimental-frame-transactions = []
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rustix = { version = "1.1", features = ["process", "time", "event", "thread"] }
-sophia-shell-protocol = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
-sophia-shell-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
-sophia-launch-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
-sophia-9p-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
-sophia-image-producer = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "7760c34130d4cc9903808dbb032232c81bf17e6a" }
+sophia-shell-protocol = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "dc7c3b5b88f5dbd417baae9b53974833ea634c27" }
+sophia-shell-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "dc7c3b5b88f5dbd417baae9b53974833ea634c27" }
+sophia-launch-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "dc7c3b5b88f5dbd417baae9b53974833ea634c27" }
+sophia-9p-client = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "dc7c3b5b88f5dbd417baae9b53974833ea634c27" }
+sophia-image-producer = { git = "https://github.com/sophia-org/sophia-desktop-sdk-rs", rev = "dc7c3b5b88f5dbd417baae9b53974833ea634c27" }
 
 [dev-dependencies]
 host-protocol = { package = "sophia-protocol", git = "https://github.com/sophia-org/sophia.git", rev = "38128a69d4ede3076cef2427f0d576bcb3b3b077" }
