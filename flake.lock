@@ -9,12 +9,13 @@
         "nixpkgs-sophia": "nixpkgs-sophia"
       },
       "locked": {
-        "lastModified": 1792639273,
-        "narHash": "sha256-P+zP8fr+mce6jHW+VDvKGspJ/C0q+6MA1Li2mCS8IVQ=",
-        "owner": "sophia-org",
-        "repo": "bemenu",
-        "rev": "f73a3b8d0bce36196a601ea15099663e1eb79905",
-        "type": "github"
+        "lastModified": 1797717450,
+        "ref": "master",
+        "rev": "c5c7be16057212c9313bc249845c5c1435cf0133",
+        "revCount": 662,
+        "type": "git",
+        "url": "file:///home/niltempus/src/bemenu",
+        "narHash": "sha256-2G1k4OY/DZtgKD0A4tSf8ABlfCPqEewfUsUumjDtDzE="
       },
       "original": {
         "owner": "sophia-org",
@@ -308,13 +309,13 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797714926,
+        "lastModified": 1797719404,
         "ref": "master",
-        "rev": "40c86009fb64cbd9d0591ed9f7c96267564ccb72",
-        "revCount": 6440,
+        "rev": "c585496361a15cfae1bd4887a8533c3a6840c367",
+        "revCount": 6447,
         "type": "git",
         "url": "file:///home/niltempus/dev/sophia",
-        "narHash": "sha256-IHUN36HK7/9Rpat2EvKocRakKeDKeGrMBYfHYl8ZTfs="
+        "narHash": "sha256-uypmIxHj3S85RW+sPK8RDZbRiGB9UzC6ONJl+1wSeSs="
       },
       "original": {
         "owner": "sophia-org",
