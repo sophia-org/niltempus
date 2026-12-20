@@ -309,13 +309,13 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797732993,
+        "lastModified": 1797742694,
         "ref": "master",
-        "rev": "37e2cc90a23236036831038716d8aae7129524ea",
-        "revCount": 6451,
+        "rev": "a525ffa1fdfb7f9f1d7f30e3123dc72ba4e314b8",
+        "revCount": 6456,
         "type": "git",
         "url": "file:///home/niltempus/dev/sophia",
-        "narHash": "sha256-8Q9q3bfW/lZNNT7ENBCsj4rX99gPrFFibHNobyuzx2o="
+        "narHash": "sha256-JeGzbShdedpPXot0/eCYexUxUUFRaVbZ14wq12fnXvM="
       },
       "original": {
         "owner": "sophia-org",
