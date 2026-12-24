@@ -370,6 +370,13 @@ the caller's priority and every CPU; set `CARGO_BUILD_JOBS` (or prefix
     timeout -s KILL 3600 cargo test --workspace --offline --locked
     timeout -s KILL 3600 cargo clippy --workspace --all-targets --offline --locked -- -D warnings
     cargo fmt --check
+
+The workspace tests supply both helper paths to the Lom verifier.
+To repeat it separately after the test build, use the same target
+directory and a private writable `XDG_RUNTIME_DIR`.
+
+    export INTEGRATION_TEST_XTASK="$CARGO_TARGET_DIR/debug/xtask"
+    export INTEGRATION_TEST_PREFLIGHT="$CARGO_TARGET_DIR/debug/active-session-preflight"
     timeout -s KILL 600 bash tools/check_lom_gpu_content_proof_verifiers.sh
 
 The live Bemenu gate is ignored by default and fails closed on any missing or
