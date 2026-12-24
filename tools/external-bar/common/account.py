@@ -181,14 +181,14 @@ def cmd_report(args):
         required = {'lifecycle', 'workload', 'tiles', 'interval_ms', 'damage', 'idle_sec'}
         if not required <= arm['header'].keys():
             sys.exit(f"{arm['name']}: rev 5 workload header required")
-        if arm['header']['workload'] not in {'fresh', 'bursty', 'retained', 'idle'}:
+        if arm['header']['workload'] not in {'fresh', 'bursty', 'retained', 'idle', 'small', 'over'}:
             sys.exit('unknown workload')
         h = arm['header']
         workload = h['workload']
         if (int(h['tiles']) != (8 if workload == 'retained' else 0)
-                or (workload == 'bursty') != (int(h['interval_ms']) > 0)
+                or (workload in ('bursty', 'over')) != (int(h['interval_ms']) > 0)
                 or (workload == 'idle') != (int(h['idle_sec']) > 0)
-                or h['damage'] != ('96x24+1824+0' if workload == 'bursty' else 'full')
+                or h['damage'] != {'bursty': '96x24+1824+0', 'small': '64x64+0+0'}.get(workload, 'full')
                 or (workload != 'fresh' and int(h['bulk']) != 0)
                 or (workload == 'idle' and (int(h['frames']) != 1 or int(h['warmup']) != 0))):
             sys.exit('workload header contradicts its declared shape')

@@ -30,13 +30,13 @@ class Accounting(unittest.TestCase):
             before['mono_ns'], after['mono_ns'] = 0, 1_000_000_000
             for name, value in [('before', before), ('after', after)]:
                 (root/name).write_text(json.dumps(value))
-            for workload in ('fresh', 'bursty', 'retained', 'idle'):
+            for workload in ('fresh', 'bursty', 'retained', 'idle', 'small', 'over'):
                 with self.subTest(workload=workload):
                     header = (f'# header arm=test width=1920 height=24 buffers=2 fill=test '
                               f'frames=1 warmup=0 bulk=0 lifecycle=fresh workload={workload} '
                               f'tiles={8 if workload == "retained" else 0} '
-                              f'interval_ms={250 if workload == "bursty" else 0} '
-                              f'damage={"96x24+1824+0" if workload == "bursty" else "full"} '
+                              f'interval_ms={250 if workload in ("bursty", "over") else 0} '
+                              f'damage={ {"bursty": "96x24+1824+0", "small": "64x64+0+0"}.get(workload, "full")} '
                               f'idle_sec={60 if workload == "idle" else 0} '
                               'presented_clock=monotonic\n')
                     (root/'journal').write_text(header+'1\t10000\t20000\t50000\t5000\twp_presentation\n')
