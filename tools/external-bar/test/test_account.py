@@ -96,7 +96,9 @@ class Accounting(unittest.TestCase):
             self.assertIn('diagnostic_only', report['qualification'])
             self.assertIsNone(report['arms'][0]['client_cpu_ns'])
             self.assertEqual(report['arms'][0]['fill_to_presented_us']['n'], 2)
-            for bad in [header.replace('fresh', 'reuse')+rows,
+            for bad in [header.replace('arm=wl-panel', 'arm=wl-app-smoke')+rows,
+                        '# smoke clock_id=4 unchecked: never performance evidence\n'+header+rows,
+                        header.replace('fresh', 'reuse')+rows,
                         header.replace(' workload=fresh', '')+rows,
                         header.replace('workload=fresh', 'workload=bursty')+rows,
                         header.replace(' lifecycle=fresh', '')+rows,

@@ -170,6 +170,8 @@ def cmd_report(args):
         name, _, rest = spec.partition("=")
         journal, before, after = rest.split(":")
         header, rows, meta = parse_journal(journal)
+        if header.get("arm") == "wl-app-smoke" or "smoke" in meta:
+            sys.exit(f"{journal}: protocol smoke has no verified presentation clock")
         with open(before) as f:
             b = json.load(f)
         with open(after) as f:

@@ -332,10 +332,13 @@ int main(int argc, char **argv) {
             opt_interval_us);
 #ifdef WL_APP_SMOKE
     const char *arm = "wl-app-smoke";
+    const char *clock_note = "wp_presentation unchecked, protocol smoke only";
     fprintf(journal, "# smoke clock_id=%u unchecked: never performance evidence\n",
             presentation_clock);
 #else
     const char *arm = "wl-app";
+    const char *clock_note = "wp_presentation clock_id asserted CLOCK_MONOTONIC "
+                        "(id=1), recorded as-is, not converted";
 #endif
     journal_header(journal, arm, app_w, app_h, opt_buffers, opt_frames,
                    opt_warmup, 0, 0, 0, "reuse",
@@ -346,8 +349,7 @@ int main(int argc, char **argv) {
                    0, (opt_interval_us + 999) / 1000,
                    opt_workload == WL_SMALL ? "64x64+0+0" : "full",
                    opt_workload == WL_IDLE ? opt_idle_sec : 0,
-                   "wp_presentation clock_id asserted CLOCK_MONOTONIC "
-                   "(id=1), recorded as-is, not converted");
+                   clock_note);
     window_init();
 
     unsigned total = opt_warmup + opt_frames;
