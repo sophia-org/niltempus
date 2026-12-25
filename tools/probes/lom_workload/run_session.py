@@ -126,47 +126,44 @@ def until(test, seconds, child, what):
     return result
 
 
-def ready(session, outputs):
-    """Both components are negotiated and the bar is on every output."""
+def ready(session, outputs, roles=verify_soak.ROLES):
+    """The expected components are negotiated and the bar is on every output."""
     if not (session / "events.0.v1").exists():
         return False
     try:
         evidence = verify_soak.Evidence(journal.lines(session, live=True))
     except InvalidEvidence:
         return False  # The first record is still being written.
-    roles = {r["role"]: int(r["content_grant_epoch"]) for r in evidence.rows["sophia_shell_component"]
-             if r.get("status") == "negotiated"}
+    grants = {r["role"]: int(r["content_grant_epoch"]) for r in evidence.rows["sophia_shell_component"]
+              if r.get("status") == "negotiated"}
     shown = {f["output"] for f in evidence.frames
-             if f["status"] == "presented" and f["content_grant_epoch"] == roles.get("bar")}
-    return set(roles) == set(verify_soak.ROLES) and len(shown) == outputs
+             if f["status"] == "presented" and f["content_grant_epoch"] == grants.get("bar")}
+    return set(grants) == set(roles) and len(shown) == outputs
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("release", type=Path)
-    parser.add_argument("evidence", type=Path, help="new private directory")
-    args = parser.parse_args(argv)
-    manifest = check_release(args.release)
-    outputs = panel_outputs((args.release / "share/sophia-niltempus-desktop/desktop.kdl").read_text())
-    check_terminal()
-    binary = args.release / "target/release/sophia"
-    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
-    args.evidence.mkdir(mode=0o700)
+def clean_environment():
+    """The login's own environment, with component output kept for the drivers."""
     environment = {k: v for k, v in os.environ.items()
                    if not k.startswith("SOPHIA_") and k not in ("BASH_ENV", "DISPLAY", "WAYLAND_DISPLAY")}
-    environment["BASH_ENV"] = str(Path(__file__).with_name("keep_component_output.sh"))
+    return {**environment, "BASH_ENV": str(Path(__file__).with_name("keep_component_output.sh"))}
+
+
+def output_arguments(outputs):
+    return [word for o in outputs for word in ("--output", ",".join(map(str, o)))]
+
+
+def visit(command, environment, evidence, manifest, binary, outputs, roles, work):
+    """Start one session, let `work(session, result)` use it, log out over 9P and wait for it."""
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
     state = Path(environment.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "sophia/sessions"
-    result = {"release": args.release.name, "commit": manifest["commit"]}
-    child = subprocess.Popen([args.release / "bin/sophia-niltempus-desktop-session", "--frame-history=full"],
-                             env=environment)
+    result = {"release": manifest["release_id"], "commit": manifest["commit"]}
+    child = subprocess.Popen(command, env=environment)
     session = None
     try:
         session = until(lambda: find_session(state, child.pid, manifest, digest), 30, child, "the session record")
         result["session_dir"] = str(session)
-        until(lambda: ready(session, len(outputs)), 60, child, "both components")
-        result["soak_status"] = soak.main([
-            "--session-dir", str(session), "--vt", VT, "--evidence", str(args.evidence / "soak"),
-            *(word for o in outputs for word in ("--output", ",".join(map(str, o))))])
+        until(lambda: ready(session, len(outputs), roles), 60, child, "the components")
+        work(session, result)
     except (Exception, SystemExit) as error:
         result["error"] = str(error) or repr(error)
     finally:
@@ -178,8 +175,28 @@ def main(argv=None):
             result["session_exit"] = child.wait(timeout=60)
         except (Exception, SystemExit) as error:
             result["logout_error"] = str(error) or repr(error)
-        (args.evidence / "session.json").write_text(json.dumps(result, indent=1) + "\n")
+        (evidence / "session.json").write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps(result), flush=True)
+    return session, result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("release", type=Path)
+    parser.add_argument("evidence", type=Path, help="new private directory")
+    args = parser.parse_args(argv)
+    manifest = check_release(args.release)
+    outputs = panel_outputs((args.release / "share/sophia-niltempus-desktop/desktop.kdl").read_text())
+    check_terminal()
+    binary = args.release / "target/release/sophia"
+    args.evidence.mkdir(mode=0o700)
+
+    def work(session, result):
+        result["soak_status"] = soak.main(["--session-dir", str(session), "--vt", VT, "--evidence",
+                                           str(args.evidence / "soak"), *output_arguments(outputs)])
+
+    session, result = visit([args.release / "bin/sophia-niltempus-desktop-session", "--frame-history=full"],
+                            clean_environment(), args.evidence, manifest, binary, outputs, verify_soak.ROLES, work)
     # verify_soak also requires Sophia's own record of a completed logout.
     if result.get("soak_status") != 0 or result.get("session_exit") != 0:
         return 1

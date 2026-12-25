@@ -177,7 +177,8 @@ and is not part of the soak.
 
 It needs its own synthetic session with no applications, started with
 `--frame-history=full`, its component output kept, and a private core
-configuration that permits capture. Name the two outputs under test:
+configuration that permits capture. "Capture session" below starts one. The
+core file names the two outputs under test:
 
 ```kdl
 schema 2
@@ -220,3 +221,31 @@ from the top, so the calendar covers part of the bar. Positions come from the
 layout Lom 2338b8a gives the installed `~/.config/lom/config.kdl` (workspaces and
 a `%H:%M:%S` clock only) at scale 1 and widths 1280, 1920 and 2560. Any other
 width is refused. Measure again if that profile, its fonts or the header change. It says nothing about displays or physical devices.
+
+## Capture session
+
+`run_captures.py RELEASE_DIR NEW_EVIDENCE_DIR` runs both checks above in one short
+session on the isolated tty4 login, with the same release, terminal, identity and
+logout checks as the soak. Start it through `tools/native_vt4/prepare.py` with a
+bound of 600 seconds. Pin every `*.py` file of this directory, its budgets and
+`keep_component_output.sh` as well as the release's `SHA256SUMS`; for example:
+
+```sh
+python3 tools/native_vt4/prepare.py RUN 600 --pin RELEASE_DIR/SHA256SUMS --pin ABS/run_captures.py ... \
+  -- /usr/bin/python3 -B ABS/run_captures.py RELEASE_DIR ABS/NEW_EVIDENCE_DIR
+```
+
+Installed files are only read. The new directory holds a private copy of the
+release's profile with the launcher, its catalog, the terminal, the browser and
+their shortcuts removed, and a private core file whose only content is the
+`capture` recipe for the two enabled outputs. Every other profile line, including
+the bar's grants, is unchanged. Session state is private too, in `state`. The
+release's own entry supplies the session's flags. Its recipe tool still registers
+a default terminal command, as in every session, but nothing here can start it.
+
+The release must also be in `/nix/store`, because the capture sandbox sees only
+that and `/usr`. The two checks run one after the other, the second even if the
+first finds a fault. `verdict.json` passes only if both pass and the ended session
+loaded exactly the two private files, had one bar and no launcher, never locked,
+logged out, ended quiescent with a clean cleanup record, and returned the terminal.
+Nothing is signalled: if the logout fails, the run fails and the runner cleans up.

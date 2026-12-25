@@ -169,7 +169,7 @@ class RunSessionTests(unittest.TestCase):
                 raise soak_status
             return soak_status
 
-        with mock.patch.multiple(run_session, check_release=lambda _: {"commit": "abc"}, check_terminal=lambda: None,
+        with mock.patch.multiple(run_session, check_release=lambda _: {"release_id": "one", "commit": "abc"}, check_terminal=lambda: None,
                                  find_session=lambda *_: self.root / "session", ready=lambda *_: True,
                                  control_socket=control or (lambda *_: "/s")), \
                 mock.patch.object(run_session.soak, "main", soaked), \

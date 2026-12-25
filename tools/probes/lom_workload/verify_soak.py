@@ -199,7 +199,7 @@ def client_linked_latency(mine, complete, frames, budgets):
     return report
 
 
-def verify_components(evidence, budgets, start_seq, end_boot):
+def verify_components(evidence, budgets, start_seq, end_boot, roles=ROLES):
     grants = {}
     for row in evidence.rows["sophia_shell_component"]:
         status = row.get("status", "")
@@ -209,13 +209,13 @@ def verify_components(evidence, budgets, start_seq, end_boot):
             require(row["boot_usec"] >= end_boot, "component stopped during the soak")
         if status == "negotiated":
             role = row["role"]
-            require(role in ROLES and role not in grants, "unexpected or restarted component")
+            require(role in roles and role not in grants, "unexpected or restarted component")
             require(int(row["revision"]) == budgets[ROLES[role]], f"{role} negotiated another revision")
             require(row["gpu_mode"] == ("direct" if role == "bar" else "denied"),
                     f"{role} has the wrong GPU permission")
             require(row["seq"] < start_seq, "component negotiated during the soak")
             grants[role] = int(row["connection_epoch"]), int(row["content_grant_epoch"])
-    require(set(grants) == set(ROLES), "bar and launcher were not both negotiated")
+    require(set(grants) == set(roles), "not every component was negotiated")
     for row in evidence.rows["sophia_live_shell_content"]:
         require(not row.get("status", "").endswith(("_failed", "_rejected", "_exceeded")),
                 f"panel content reported {row.get('status')}")
@@ -312,6 +312,17 @@ def verify_logout(evidence):
             "unexpected lock record after logout")
 
 
+def verify_end(evidence, health, outcome):
+    """A complete journal of a session that ended normally, by logout."""
+    require(health.get("recording") == "stopped" and health.get("discarded") == "0"
+            and health.get("storage_errors") == "0", "journal lost records")
+    require(outcome.get("status") == "exited" and outcome.get("exit_status") == "0",
+            "session did not end normally")
+    verify_logout(evidence)
+    lost = {r.get("name") for r in evidence.rows["sophia_session_record_budget"]} & NEEDED
+    require(not lost, f"journal suppressed {sorted(lost)}")
+
+
 def verify(evidence, health, outcome, run, steps, samples, budgets, client=None):
     require(run["status"] == "complete", f"driver did not finish: {run['reason']}")
     blocks = run["blocks"]
@@ -322,14 +333,8 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
     offset = run["start_boot_usec"] - run["start_usec"]
     require(abs(run["end_boot_usec"] - run["end_usec"] - offset) < 1_000_000, "machine slept during the soak")
     start, end = blocks[0]["start"], blocks[-1]["end"]
-    require(health.get("recording") == "stopped" and health.get("discarded") == "0"
-            and health.get("storage_errors") == "0", "journal lost records")
-    require(outcome.get("status") == "exited" and outcome.get("exit_status") == "0",
-            "session did not end normally")
-    verify_logout(evidence)
+    verify_end(evidence, health, outcome)
     require(evidence.first_boot_usec <= run["start_boot_usec"], "journal rotated past the start of the soak")
-    lost = {r.get("name") for r in evidence.rows["sophia_session_record_budget"]} & NEEDED
-    require(not lost, f"journal suppressed {sorted(lost)}")
     later = [r["seq"] for rows in evidence.rows.values() for r in rows if r["boot_usec"] - offset >= start]
     require(later, "journal has nothing from the soak")
     grants = verify_components(evidence, budgets, min(later), end + offset)
