@@ -219,23 +219,24 @@ def check_fixture(root, release):
             and not (root / 'markers').read_bytes(), 'changed or reused test directory')
 
 
-def drive(root, log, pid, desk):
-    """Pass an already scoped uinput_desktop.Desktop or use the guarded CLI."""
-    release = CURRENT.resolve(strict=True)
-    require(root.is_absolute() and root.stat().st_uid == os.getuid() != 0
-            and root.stat().st_mode & 0o077 == 0, 'need private session directory')
-    require((root / 'release').read_text() == str(release), 'installed release changed')
-    bins = release / 'target/release'
-    check_fixture(root, release)
-    start = identity(pid)[1]
-    require(desk.vt == 'tty4', 'not the isolated VT')
-    results = []
-    windows = []
+class Visit:
+    """One checked session: its log, focused-terminal receipts and guarded input."""
 
-    def current():
-        desk.check()
-        check_session(pid, start, root, bins / 'sophia', log)
-        raw = log.read_text(errors='replace')
+    def __init__(self, root, log, pid, desk):
+        release = CURRENT.resolve(strict=True)
+        require(root.is_absolute() and root.stat().st_uid == os.getuid() != 0
+                and root.stat().st_mode & 0o077 == 0, 'need private session directory')
+        require((root / 'release').read_text() == str(release), 'installed release changed')
+        check_fixture(root, release)
+        require(desk.vt == 'tty4', 'not the isolated VT')
+        self.root, self.log, self.pid, self.desk = root, log, pid, desk
+        self.release, self.bins, self.start = release, release / 'target/release', identity(pid)[1]
+        self.results = []
+
+    def current(self):
+        self.desk.check()
+        check_session(self.pid, self.start, self.root, self.bins / 'sophia', self.log)
+        raw = self.log.read_text(errors='replace')
         # The unlock agent starts at login, before any lock request.
         require(not re.search(r'sophia_live_session_lock (?!schema=1 status=authenticator_ready(?:\r?\n|$))'
                               r'|sophia_live_session_cleanup |'
@@ -243,33 +244,40 @@ def drive(root, log, pid, desk):
                 'lock, teardown or failed session')
         return raw
 
-    def chord(*keys):
-        offset = len(current())
-        desk.chord(*keys)
+    def chord(self, *keys):
+        offset = len(self.current())
+        self.desk.chord(*keys)
         return offset
 
-    def wait(pattern, at=0):
-        return eventually(lambda: re.search(pattern, current()[at:]), pattern)
+    def wait(self, pattern, at=0):
+        return eventually(lambda: re.search(pattern, self.current()[at:]), pattern)
 
-    def bars(at, grant):
+    def bars(self, at, grant):
         for output in ('1', '2'):
-            eventually(lambda: (output, grant, grant) in re.findall(PRESENTED, current()[at:]),
+            eventually(lambda: (output, grant, grant) in re.findall(PRESENTED, self.current()[at:]),
                        'panel did not present on both outputs')
 
-    def marker(role, status, same=None):
-        marker_file = root / 'markers'
+    def marker(self, role, status, same=None):
         def next_row():
-            current()
-            lines = marker_file.read_text().splitlines()
-            if len(lines) <= len(results):
+            self.current()
+            lines = (self.root / 'markers').read_text().splitlines()
+            if len(lines) <= len(self.results):
                 return None
-            require(len(lines) == len(results) + 1, 'unexpected terminal input')
+            require(len(lines) == len(self.results) + 1, 'unexpected terminal input')
             row = re.fullmatch(rf'{role} ([1-9]\d*) {status}', lines[-1])
             require(row and (same is None or row[1] == same), 'wrong focused client')
             return row[1]
         terminal = eventually(next_row, 'terminal marker')
-        results.append((role, status, terminal))
+        self.results.append((role, status, terminal))
         return terminal
+
+
+def drive(root, log, pid, desk):
+    """Pass an already scoped uinput_desktop.Desktop or use the guarded CLI."""
+    visit = Visit(root, log, pid, desk)
+    release, bins, results = visit.release, visit.bins, visit.results
+    current, chord, wait, bars, marker = visit.current, visit.chord, visit.wait, visit.bars, visit.marker
+    windows = []
 
     def picker(grant):
         at = chord('super', 'v')

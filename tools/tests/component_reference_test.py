@@ -30,7 +30,7 @@ class ComponentReference(unittest.TestCase):
     def test_no_device_before_seat_check(self):
         with patch.object(r.os, 'ttyname', return_value='/dev/tty7'), patch.object(r, 'Desktop') as device:
             with self.assertRaises(ValueError):
-                r.run(Path('unused'), Path('unused'))
+                r.run(Path('unused'), Path('unused'), r.components.drive)
             device.assert_not_called()
 
     def test_wrong_release_refused_before_verification(self):

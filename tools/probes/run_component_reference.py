@@ -9,6 +9,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desktop_navigation
 import t101_components as components
 from check_desktop_candidate import digest, require
 from uinput_desktop import Desktop
@@ -75,7 +76,7 @@ def session_args(root, bins):
             f"--factotum-agent={bins}/sophia-factotum", f"--factotum-pam-helper={bins}/sophia-factotum-pam"]
 
 
-def run(root, release):
+def run(root, release, drive):
     require(os.getuid() == 1000 and os.ttyname(0) == "/dev/tty4"
             and Path("/sys/class/tty/tty0/active").read_text().strip() == "tty4", "wrong seat")
     require(root.stat().st_mode & 0o077 == 0 and root.stat().st_uid == os.getuid()
@@ -110,7 +111,7 @@ def run(root, release):
         components.check_session(pid, start, root, binary, log)
         with Desktop("tty4") as device:
             time.sleep(2)  # Let libinput enumerate the new device before the first shortcut.
-            result = components.drive(root, log, pid, device)
+            result = drive(root, log, pid, device)
         components.check_session(pid, start, root, binary, log)
         socket = admin_socket(pid, log)
         reply = subprocess.run([binary, "msg", "--socket", socket, "--json", "session", "logout"],
@@ -135,11 +136,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--navigation", action="store_true", help="drive focus and overview, not replacement")
     args = parser.parse_args()
     os.umask(0o077)
     release = components.CURRENT.resolve(strict=True)
     verify_installed(release, json.loads(args.candidate.read_text()))
-    run(args.root.resolve(strict=True), release)
+    run(args.root.resolve(strict=True), release,
+        desktop_navigation.drive if args.navigation else components.drive)
 
 
 if __name__ == "__main__":

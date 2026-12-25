@@ -42,6 +42,13 @@ reference login does not require switching the whole release back.
   Preserve the markers and component-results.json along with the PAM and
   cleanup reports. Check the original profile hash before use since the
   driver replaces the test copy during reload.
+* For t081 navigation, prepare a fresh directory in the same way and add
+  `--navigation` to the t101 command. It uses the same profile and grants and
+  checks columns, last window, workspaces, outputs and the overview, including
+  cancel and no change. Focus needs both Sophia's commit record and an empty
+  line received by the expected terminal. The commit states come from the
+  session console because the journal omits them. It takes no pictures, so it
+  does not show what the overview looks like.
 * For t081 follow the separate workload guide in lom_workload. Keep the
   full-history workload separate from reload and deliberate peer failures.
 
