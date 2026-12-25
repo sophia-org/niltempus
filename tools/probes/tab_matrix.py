@@ -174,16 +174,26 @@ class Matrix:
         check(counts == ((2, 0, 2) if chrome else (2, 2, 0)), f"button routing was {counts}")
         self.settle()
 
-    def drag(self, x, y, dx, dy, button):
+    def drag(self, client, x, y, dx, dy, button):
+        """Move or resize a window, and wait until its new geometry is committed."""
+        was = self.rect(client)
         self.log("input", kind="drag", x=x, y=y, dx=dx, dy=dy, button=button)
         self.t.point(x, y)
         self.t.key("super", True)
         self.t.button(True, button)
         for i in range(8):
             self.t.move(dx * (i + 1) // 8 - dx * i // 8, dy * (i + 1) // 8 - dy * i // 8)
-        time.sleep(0.1)
+            time.sleep(0.1)  # 7 of 8 moves arrived at this spacing in the guest, 6 of 8 at 20 ms; cause unknown
+        # The outline follows the pointer a frame at a time; release once it has caught up.
+        outline, seen = r"sophia_live_wm_pointer .*status=outline_presented", -1
+        while seen != (seen := self.t.count(outline)):
+            time.sleep(0.25)
         self.t.button(False, button)
         self.t.key("super", False)
+        end = time.monotonic() + 8
+        while self.rect(client) == was:
+            check(time.monotonic() < end, f"dragging {client} changed nothing")
+            time.sleep(0.05)
         self.settle()
 
     # Checks shared by the layouts
@@ -261,9 +271,10 @@ class Matrix:
             rest = [m for m in members if m != client]
             self.action("super", "t")
             x, y, width, height = self.rect(client)
-            self.drag(x + width - 10, y + height - 10, -width // 2, -height // 2, "right")
+            # Well past half: a tab the window overlaps at all has no target.
+            self.drag(client, x + width - 10, y + height - 10, -width * 5 // 8, -height // 2, "right")
             x, y, width, height = self.rect(client)
-            check(width < g["width"] * 0.6, "the floating window did not shrink")
+            check(width + 2 <= g["width"] // 2, f"the floating window still covers part of the second tab: {width}")
             under = next(m for m in rest if self.visible(m))
             strip = self.strip_of(under)
             check((x, y) == (g["x"], g["y"]), "the floating window does not start over the tabs")
@@ -277,7 +288,7 @@ class Matrix:
             check(before == client and after in rest, f"the uncovered tab selected {after}")
             # Moving it clear of the strip makes the covered tab work again.
             self.click(x + width // 2, y + height // 2, False)
-            self.drag(x + width // 2, y + height // 2, 0, height // 2, "left")
+            self.drag(client, x + width // 2, y + height // 2, 0, height // 2, "left")
             check(self.rect(client)[1] >= g["y"] + STRIP, "the floating window did not move")
             check(self.tab(strip, 0, 2)[1] in rest, "the uncovered tab did not work")
             x, y, width, height = self.rect(client)
@@ -437,7 +448,7 @@ class Matrix:
             outputs = {self.scene()[1][self.surfaces[m]]["output"] for m in members}
             check(outputs <= {"2", None} and "2" in outputs, f"windows are on {outputs}")
 
-    def ready(self):
+    def ready(self, together=False):
         with self.step("ready"):
             self.t.wait(r"sophia_live_metadata_shell .*status=ready protected=true ", 0, 40)
             shown, at = self.t.wait("sophia_reference status=presented visible=true", 0, 20)
@@ -446,11 +457,50 @@ class Matrix:
             self.t.wait("sophia_reference status=presented visible=false", at)
             for line in [l for l in self.t.lines if "sophia_live_native_head " in l]:
                 self.log("head", record=line.split("sophia_live_native_head ", 1)[1])
+            if together:
+                return
             for i, client in enumerate(CLIENTS):
                 if i:
                     self.t.release(f"{self.reads}.{client}")
                 self.opened(client, i + 1)
                 self.log("opened", client=client, surface=self.surfaces[client])
+
+    def pressure(self, together=True):
+        """t407: three terminals start together and draw 400 lines each, two of
+        them behind a tab; every tab must then show its terminal's last drawing.
+        The control opens and shows each one first, then lets them draw."""
+        self.ready(together)
+        if not together:
+            Path(f"{self.reads}.go").touch()
+        with self.step("pressure.drawn"):
+            end = time.monotonic() + 90
+            while (done := Path(self.reads).read_text().count(" drawn\n") if Path(self.reads).exists() else 0) < len(CLIENTS):
+                check(time.monotonic() < end, f"only {done} terminals finished drawing")
+                time.sleep(0.2)
+            check(len(self.scene()[1]) == len(CLIENTS), f"{len(self.scene()[1])} windows are placed")
+            self.settle()
+            self.log("observed", withdrawn=self.t.count("reason=quarantine_pressure", 0),
+                     saturated=self.t.count("sophia_live_capacity .*status=saturated", 0))
+        with self.step("pressure.reveal"):
+            strip, found, original = self.strip_of(self.who()["client"]), {}, {}
+            for i in range(len(CLIENTS)):
+                after = self.tab(strip, i, len(CLIENTS))[1]
+                self.settle()
+                output = self.who()["output"]
+                image, g = self.image(output), self.scene()[0][output]["geometry"]
+                x, y, width, height = self.rect(after)
+                scale = image.width / g["width"]
+                # Diagnostic only: the middle of an 80x24 terminal of 6x13 cells
+                # kept at the bottom left, where a fill made before a resize stays.
+                original[after] = image.at(int((x - g["x"] + 243) * scale), int((y - g["y"] + height - 166) * scale))
+                found[after] = image.at(int((x - g["x"] + width // 2) * scale), int((y - g["y"] + height // 2) * scale))
+            self.log("observed", centre=found, original=original,
+                     sizes=Path(f"{self.reads}.size").read_text().split("\n"))
+            check(set(found) == set(CLIENTS), f"tabs selected {sorted(found)}")
+            for client, channel in zip(CLIENTS, (0, 1, 2)):  # the fill each one drew last
+                rgb = bytes.fromhex(found[client])
+                check(rgb[channel] > 150 and max(rgb[:channel] + rgb[channel + 1:]) < 80,
+                      f"{client} shows {found[client]}, not its last drawing")
 
     def opened(self, client, count):
         """Wait until the newest terminal is placed, shown and receiving input."""
@@ -608,7 +658,7 @@ class Matrix:
     def session(self, name):
         """Run one named session, then log out whatever happened."""
         with contextlib.suppress(Stopped):
-            {"reference": self.reference, "workload": lambda: self.workload(75)}.get(name, lambda: self.layout(name))()
+            {"reference": self.reference, "pressure": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75)}.get(name, lambda: self.layout(name))()
         self.logout()
         return self.summary()
 

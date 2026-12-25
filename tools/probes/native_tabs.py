@@ -21,7 +21,7 @@ import desktop_target
 import tab_matrix
 
 LAYOUTS = ("frame-tree", "notion", "i3", "split-tree")
-SESSIONS = ("reference", *LAYOUTS, "workload")
+SESSIONS = ("reference", *LAYOUTS, "workload", "pressure", "pressure-shown")
 START = Path(__file__).resolve().parents[1] / "fixtures" / "t018_start.sh"
 LIMIT = 420  # seconds for one session; the wrapper's watchdog follows it
 
@@ -55,8 +55,13 @@ def session(name, release, confined, profile, run, outputs, vt, limit=LIMIT):
     programs = release / "target" / "release"
     private(here / "core.kdl", core(outputs))
     private(here / "desktop.kdl", render(profile, name, programs / "narthex", here / "reads"))
-    for client in tab_matrix.CLIENTS[1:]:
-        os.mkfifo(here / f"reads.{client}", 0o600)
+    # "pressure" starts every terminal at once and has each draw; the others
+    # hold all but the first until told.
+    held = [] if name == "pressure" else [here / f"reads.{client}" for client in tab_matrix.CLIENTS[1:]]
+    for fifo in held:
+        os.mkfifo(fifo, 0o600)
+    if name.startswith("pressure"):
+        private(here / "reads.draw", "shown\n" if held else "")
     # Every socket below this directory belongs to this session.
     runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / f"t018-{name}-{os.getpid()}"
     runtime.mkdir(mode=0o700)
@@ -102,8 +107,8 @@ def session(name, release, confined, profile, run, outputs, vt, limit=LIMIT):
             (here / "driver-error").write_text(repr(error) + "\n")
         finally:
             target.close()
-            for client in tab_matrix.CLIENTS[1:]:
-                (here / f"reads.{client}").unlink()
+            for fifo in held:
+                fifo.unlink()
             try:
                 status = wrapper.wait(20)
             except subprocess.TimeoutExpired:

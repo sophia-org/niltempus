@@ -15,6 +15,13 @@ configuration and the named shares. All are read-only. Results written to
 
 - Monitors are `Virtual-1` (2560x1440) and `Virtual-2` (1920x1080), both 75 Hz.
   A profile for real monitors needs its names and modes replaced.
+  `--monitors 1920x1080,1280x720` changes the sizes.
+- The release is also present at its installed path,
+  `/opt/sophia-niltempus-desktop/releases/<release id>`, owned by root, because
+  the session wrapper checks that path.
+- `native_tabs.py ... pressure` (t407) starts three terminals together, each
+  drawing 400 lines and then filling itself with one colour, and requires every
+  tab to show that fill.
 - Run one guest at a time. Rendering is on the CPU, so nothing measured here
   says anything about speed.
 - Needs `/usr/bin/busybox.static`, `qemu-system-x86_64`, `bwrap`, KVM access and
