@@ -8,6 +8,22 @@ if [ "$(cat "$2.draw")" = shown ]; then
     echo "t018 $uptime $1" >>"$2"
     while [ ! -e "$2.go" ]; do sleep 0.1; done
 fi
+if [ "$(cat "$2.draw")" = small ]; then
+    # Diagnosis: fill at once, in whatever size the terminal starts with,
+    # then record the size again at every line read after it is revealed.
+    echo "$1 before $(stty size)" >>"$2.size"
+    case "$1" in Left) colour=41 ;; Right) colour=42 ;; *) colour=44 ;; esac
+    printf '\033[%sm\033[2J\033[H' "$colour"
+    sleep 0.5
+    read -r uptime _ </proc/uptime
+    echo "t018 $uptime $1 drawn" >>"$2"
+    while IFS= read -r _; do
+        echo "$1 after $(stty size)" >>"$2.size"
+        read -r uptime _ </proc/uptime
+        echo "t018 $uptime $1" >>"$2"
+    done
+    exit
+fi
 i=0
 while [ $i -lt 400 ]; do
     i=$((i + 1))

@@ -21,7 +21,10 @@ configuration and the named shares. All are read-only. Results written to
   the session wrapper checks that path.
 - `native_tabs.py ... pressure` (t407) starts three terminals together, each
   drawing 400 lines and then filling itself with one colour, and requires every
-  tab to show that fill.
+  tab to show that fill. `pressure-shown` is its control (each terminal shown
+  before any draws). `pressure-small` is a diagnosis that is expected to fail
+  the centre check: each terminal fills at once in its starting size and
+  records its size before the fill and after it is revealed.
 - Run one guest at a time. Rendering is on the CPU, so nothing measured here
   says anything about speed.
 - Needs `/usr/bin/busybox.static`, `qemu-system-x86_64`, `bwrap`, KVM access and

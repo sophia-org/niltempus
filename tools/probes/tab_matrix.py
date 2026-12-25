@@ -658,7 +658,7 @@ class Matrix:
     def session(self, name):
         """Run one named session, then log out whatever happened."""
         with contextlib.suppress(Stopped):
-            {"reference": self.reference, "pressure": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75)}.get(name, lambda: self.layout(name))()
+            {"reference": self.reference, "pressure": self.pressure, "pressure-small": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75)}.get(name, lambda: self.layout(name))()
         self.logout()
         return self.summary()
 
