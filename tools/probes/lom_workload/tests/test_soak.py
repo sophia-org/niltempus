@@ -130,6 +130,7 @@ def soak_run(limits):
         add(at + 5_000_000, words("sophia_shell_component", status="process_exited", slot=slot,
                                   connection_epoch=slot + 1, exit="signal"))
     add(at + 6_000_000, words("sophia_shell_components_shutdown", status="quiescent"))
+    add(at + 6_100_000, words("sophia_live_session_quiescence", status="complete", reason="logout_complete"))
     samples = [{"usec": when, "name": name, "pid": 10 + i, "start": 5, "rss_kib": 1000, "threads": 1,
                 "cpu_ticks": when // 10_000_000, "switches": when // 1_000_000}
                for i, name in enumerate(limits["rss_growth_kib"])
@@ -313,6 +314,9 @@ class SoakTests(unittest.TestCase):
         self.health["discarded"] = "1"
         self.refuse("lost records")
         self.setUp()
+        self.edit("session_quiescence", "logout_complete", "signal")
+        self.refuse("did not end by logout")
+        self.setUp()
         self.rows.append((self.rows[-1][0], words("sophia_session_record_budget", status="share_spent",
                                                   name="sophia_shell_native_binding")))
         self.refuse("suppressed")
@@ -366,6 +370,7 @@ class SoakTests(unittest.TestCase):
             with mock.patch.object(soak, "stat_fields", lambda pid: fields):
                 write()
                 guard = soak.Guard(path, "tty4")
+                self.addCleanup(guard.close)
                 guard.check()
                 for vt, change in (("tty7", {}), ("pts/3", {}), ("tty4", {"owner_boot": "other"}),
                                    ("tty4", {"owner_start_ticks": 8})):

@@ -131,7 +131,9 @@ Bemenu launcher on two outputs) on the isolated tty4 login that
    output), 60 seconds of warmup, then three blocks of 400 seconds of
    interaction and 200 seconds idle;
 4. logs out with `sophia msg session logout`, over the admin socket whose server
-   the kernel reports to be this session's own `sophia` process;
+   the kernel reports to be this session's own `sophia` process. The reply must be
+   `completed`. A lost reply is accepted only if the session then exits 0 and its
+   journal records a completed logout;
 5. runs `verify_soak.py` on the ended session.
 
 It takes about 34 minutes, so give the runner a bound of 2400 seconds. The exit

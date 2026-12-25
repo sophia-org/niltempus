@@ -313,6 +313,9 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
             and health.get("storage_errors") == "0", "journal lost records")
     require(outcome.get("status") == "exited" and outcome.get("exit_status") == "0",
             "session did not end normally")
+    require([r for r in evidence.rows["sophia_live_session_quiescence"]
+             if (r.get("status"), r.get("reason")) == ("complete", "logout_complete")],
+            "session did not end by logout")
     require(evidence.first_boot_usec <= run["start_boot_usec"], "journal rotated past the start of the soak")
     lost = {r.get("name") for r in evidence.rows["sophia_session_record_budget"]} & NEEDED
     require(not lost, f"journal suppressed {sorted(lost)}")

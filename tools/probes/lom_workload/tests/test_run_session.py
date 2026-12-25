@@ -54,7 +54,11 @@ class RunSessionTests(unittest.TestCase):
                     f"[ -f \"$BASH_ENV\" ] || exit 8\n[ -z \"${{SOPHIA_STRAY:-}}\" ] || exit 7\n"
                     f"while [ ! -e {self.done} ]; do sleep 0.05; done\n",
                 "target/release/sophia":
-                    f"#!/bin/sh\n[ \"$*\" = \"msg --socket /s session logout\" ] && : > {self.done}\n"}.items():
+                    f"#!/bin/sh\n[ \"$*\" = \"msg --socket /s --json session logout\" ] || exit 2\n"
+                    f"case \"$(cat {self.root}/reply 2>/dev/null)\" in\n"
+                    f"  denied) echo '{{\"outcome\":\"denied\"}}'; exit 1;;\n"
+                    f"  unknown) : > {self.done}; echo '{{\"outcome\":\"unknown\"}}' >&2; exit 2;;\n"
+                    f"  *) : > {self.done}; echo '{{\"outcome\":\"completed\"}}';;\nesac\n"}.items():
             path = self.release / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
@@ -97,15 +101,18 @@ class RunSessionTests(unittest.TestCase):
         facts = f"User={os.getuid()}\nSeat=seat0\nVTNr=4\nActive=yes\n"
         active = self.root / "active"
         active.write_text("tty4\n")
-        terminal = mock.Mock(st_rdev=os.makedev(4, 4))
+        terminal, real = mock.Mock(st_rdev=os.makedev(4, 4)), os.stat
         with mock.patch.object(run_session.os, "ttyname", return_value="/dev/tty4") as name, \
-                mock.patch.object(run_session.os, "stat", return_value=terminal), \
+                mock.patch.object(run_session.os, "stat", lambda p, **k: terminal if p == 0 else real(p, **k)), \
                 mock.patch.object(run_session.soak.desktop, "ACTIVE_VT", active), \
-                mock.patch.dict(os.environ, XDG_SESSION_ID="9"):
+                mock.patch.dict(os.environ, XDG_SESSION_ID="9", XDG_RUNTIME_DIR=str(self.root)):
             run_session.check_terminal(lambda *_, **__: facts)
             for bad in (facts.replace("VTNr=4", "VTNr=7"), facts.replace("yes", "no")):
                 with self.assertRaises(InvalidEvidence):
                     run_session.check_terminal(lambda *_, **__: bad)
+            with mock.patch.dict(os.environ, XDG_RUNTIME_DIR="/"), \
+                    self.assertRaisesRegex(InvalidEvidence, "runtime directory"):
+                run_session.check_terminal(lambda *_, **__: facts)
             active.write_text("tty7\n")
             with self.assertRaisesRegex(InvalidEvidence, "foreground"):
                 run_session.check_terminal(lambda *_, **__: facts)
@@ -185,6 +192,18 @@ class RunSessionTests(unittest.TestCase):
                 status, result, child, evidence = self.drive(failure)
                 self.assertEqual((status, child.returncode), (1, 0))
                 self.assertFalse((evidence / "verdict.json").exists())
+
+    def test_logout_reply_decides_whether_to_wait(self):
+        (self.root / "reply").write_text("unknown")
+        status, result, child, _ = self.drive(0)
+        self.assertEqual((status, result["logout"], child.returncode), (0, "unknown", 0))
+        self.setUp()
+        (self.root / "reply").write_text("denied")
+        status, result, child, _ = self.drive(0)
+        self.assertEqual((status, result["logout_error"]), (1, "logout was not accepted: denied"))
+        self.assertIsNone(child.poll())
+        self.done.touch()
+        self.assertEqual(child.wait(timeout=5), 0)
 
     def test_an_unproved_socket_is_not_used_and_nothing_is_signalled(self):
         def refuse(*_):

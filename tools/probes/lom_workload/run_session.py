@@ -58,6 +58,7 @@ def panel_outputs(profile):
 def check_terminal(run=subprocess.check_output):
     require(os.getuid() != 0 and os.ttyname(0) == f"/dev/{VT}"
             and os.stat(0).st_rdev == os.makedev(4, int(VT[3:])), f"not started on {VT}")
+    require(Path(os.environ["XDG_RUNTIME_DIR"]).stat().st_uid == os.getuid(), "no private runtime directory")
     require(soak.desktop.ACTIVE_VT.read_text().strip() == VT, f"{VT} is not in the foreground")
     facts = run(["loginctl", "show-session", os.environ["XDG_SESSION_ID"], "-p", "User", "-p", "Seat",
                  "-p", "VTNr", "-p", "Active"], text=True).split()
@@ -104,6 +105,16 @@ def control_socket(runtime, owner, binary):
                 found.append(path)
     require(len(found) == 1, "no single admin socket belongs to this session")
     return found[0]
+
+
+def logout(binary, path):
+    """Ask once and return Sophia's outcome. `unknown` means the reply was lost."""
+    reply = subprocess.run([binary, "msg", "--socket", path, "--json", "session", "logout"],
+                           capture_output=True, text=True, timeout=30)
+    outcome = json.loads(reply.stdout or reply.stderr)["outcome"]
+    require((reply.returncode == 0 and outcome == "completed") or outcome == "unknown",
+            f"logout was not accepted: {outcome}")
+    return outcome
 
 
 def until(test, seconds, child, what):
@@ -163,12 +174,13 @@ def main(argv=None):
             require(session is not None, "no session to log out")
             path = control_socket(Path(environment["XDG_RUNTIME_DIR"]),
                                   int(soak.pairs(session / "manifest")["owner_pid"]), binary)
-            subprocess.run([binary, "msg", "--socket", path, "session", "logout"], timeout=30, check=False)
+            result["logout"] = logout(binary, path)
             result["session_exit"] = child.wait(timeout=60)
         except (Exception, SystemExit) as error:
             result["logout_error"] = str(error) or repr(error)
         (args.evidence / "session.json").write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps(result), flush=True)
+    # verify_soak also requires Sophia's own record of a completed logout.
     if result.get("soak_status") != 0 or result.get("session_exit") != 0:
         return 1
     with (args.evidence / "verdict.json").open("x") as out, contextlib.redirect_stdout(out):

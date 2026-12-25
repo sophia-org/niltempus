@@ -116,9 +116,16 @@ class Guard:
             raise InvalidEvidence("session record does not name a live session of this user")
         self.tty = os.makedev(4, int(vt[3:]))
         self.tail = journal.Tail(session_dir)
-        if any(lock_row(line.split("\t", 3)[3]) for line in journal.lines(session_dir, live=True)):
-            raise InvalidEvidence("the session has locked")
-        self.check()
+        try:
+            if any(lock_row(line.split("\t", 3)[3]) for line in journal.lines(session_dir, live=True)):
+                raise InvalidEvidence("the session has locked")
+            self.check()
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        self.tail.close()
 
     def check(self):
         try:
@@ -272,13 +279,14 @@ def main(argv=None):
     # ordinary login before any input is sent.
     if not Evidence(journal.lines(args.session_dir, live=True)).frames:
         parser.error("no panel frame records; start the session with --frame-history=full")
-    guard = Guard(args.session_dir, args.vt)
-    found = processes(guard.pid, set(budgets["rss_growth_kib"]))
+    owner = int(pairs(args.session_dir / "manifest")["owner_pid"])
+    found = processes(owner, set(budgets["rss_growth_kib"]))
     if set(found) != set(budgets["rss_growth_kib"]):
         parser.error(f"missing session processes; found {sorted(found)}")
     os.umask(0o077)
     args.evidence.mkdir(mode=0o700)
     (args.evidence / "soak_budgets.json").write_bytes(budgets_path.read_bytes())
+    guard = Guard(args.session_dir, args.vt)
     clocks = {"start_usec": usec(), "start_boot_usec": usec(time.CLOCK_BOOTTIME)}
     status, reason, driver = "aborted", None, None
     sampler = Sampler(args.evidence / "processes.jsonl", found)
@@ -293,11 +301,13 @@ def main(argv=None):
     except (InvalidEvidence, desktop.WrongTerminal, OSError) as error:
         reason = str(error)
     finally:
+        guard.close()
         sampler.done.set()
         sampler.join()
         (args.evidence / "run.json").write_text(json.dumps({
             "schema": 1, "status": status, "reason": reason,
-            "session_id": guard.manifest["session_id"], "output_widths": [o[2] for o in args.output], "clock_ticks": os.sysconf("SC_CLK_TCK"),
+            "session_id": guard.manifest["session_id"], "clock_ticks": os.sysconf("SC_CLK_TCK"),
+            "output_widths": [o[2] for o in args.output],
             **clocks, "end_usec": usec(), "end_boot_usec": usec(time.CLOCK_BOOTTIME),
             "blocks": driver.blocks if driver else [],
         }, indent=1) + "\n")

@@ -81,6 +81,9 @@ class Tail:
         self.newest = Path(directory) / "events.0.v1"
         self.stream, self.rest = self.newest.open("rb"), b""
 
+    def close(self):
+        self.stream.close()
+
     def poll(self):
         found = []
         while True:
