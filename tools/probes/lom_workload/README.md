@@ -119,40 +119,46 @@ memory residency.
 
 ## Installed two-component soak
 
-`soak.py` drives a running installed session (Lom bar and Bemenu launcher on two
-outputs) through the virtual desktop device. `verify_soak.py` judges the evidence
-after logout. The plan and limits are in `soak_budgets.json`: 60 seconds of
-warmup, then three blocks of 400 seconds of interaction and 200 seconds idle.
-**The limits are candidates until approved.** The driver copies the file into the
-evidence before it sends any input.
+`run.sh RELEASE_DIR NEW_EVIDENCE_DIR` runs one installed session (Lom bar and
+Bemenu launcher on two outputs) on the isolated tty4 login that
+`tools/native_vt4` opens. Never start it from a desktop. It:
 
-Nobody else may use the pointer or keyboard during the run. Use synthetic
-content only: the kept output file holds whatever the applications print. Start
-the installed session entry with Lom's rows kept and full frame history:
+1. checks the release directory, its owner and its `SHA256SUMS`, and that tty4 is
+   the active login of this user;
+2. starts the release's own login entry with `--frame-history=full`, and finds
+   the session record by process ancestry, release commit and binary hash;
+3. runs `soak.py`: 10 seconds of warmup, 60 seconds with 40 clicks (20 for each
+   output), 60 seconds of warmup, then three blocks of 400 seconds of
+   interaction and 200 seconds idle;
+4. logs out with `sophia msg session logout`, over the admin socket whose server
+   the kernel reports to be this session's own `sophia` process;
+5. runs `verify_soak.py` on the ended session.
 
-```sh
-BASH_ENV=$PWD/tools/probes/lom_workload/keep_component_output.sh \
-  SESSION_ENTRY --frame-history=full
-```
+It takes about 34 minutes, so give the runner a bound of 2400 seconds. The exit
+status is 0 only for a pass. The evidence directory gets `session.json`,
+`soak/` and `verdict.json`; the journal stays in the session directory named in
+`session.json`. It never signals the session. If the logout fails, the run
+fails and the runner clears tty4.
 
-Then run the driver beside it. Give one origin per output, and log out when it
-has finished:
+Before every input, `soak.py` checks that tty4 is in the foreground, that the same
+session still owns it, and that it has never locked. A change in the instant
+between that check and the event cannot be excluded. Nobody else may use the
+pointer or keyboard during the run, and only synthetic content may be shown: the
+kept output file holds whatever applications print.
 
-```sh
-python3 -B tools/probes/lom_workload/soak.py --session-dir SESSION_DIR \
-  --vt tty4 --origin 0,0 --origin 2560,0 --evidence NEW_DIR
-python3 -B tools/probes/lom_workload/verify_soak.py \
-  --session-dir SESSION_DIR --evidence NEW_DIR
-```
+The limits in `soak_budgets.json` are the approved candidates. The driver copies
+the file into the evidence before it sends any input.
 
-The driver refuses a session without frame history, so it never sends input to
-an ordinary login. It finds the workspace buttons by sweeping each bar and
-matching the clicks to Sophia's own action records.
+Only Sophia's journal and the driver's process samples decide the result. Every
+click must change the workspace and is followed through ACK, admission, commit
+and published state. Other checks cover launcher opening, bar liveness by
+qualified native completions, memory growth, idle CPU and wakeups, restarts,
+locks, suspend and lost records.
 
-Only Sophia's journal and the driver's process samples decide the result. They
-cover every click through ACK, admission, commit and published state; launcher
-opening; bar liveness by qualified native completions; protocol storage; memory
-growth; idle CPU and wakeups; restarts, locks, suspend and lost records.
+The bar may own four panel buffers, which is twice the bytes of the two panels,
+and neither component may own more than in the first block that used it. Sophia
+records byte totals whenever a frame is shown, not a slot count, so four slots
+follows from the byte limit and full-size panels.
 
 Click to native result is reported as `client_linked_native` and never scored.
 Both of its times come from Sophia, but only Lom states which workspace state a

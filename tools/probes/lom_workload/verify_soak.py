@@ -22,6 +22,7 @@ ROLES = {"bar": "bar_revision", "application_launcher": "launcher_revision"}
 NEEDED = {"sophia_live_shell_content", "sophia_shell_component", "sophia_native_launcher",
           "sophia_live_session_lock", "sophia_live_resource_sample", *HOST}
 NOT_COVERED = [
+    "storage between panel frames (byte counts exist only when a frame is shown)",
     "launcher dismissal and focus return", "calendar", "overview and window navigation",
     "component replacement and rollback", "GPU memory", "pixels and visual appearance",
     "physical input devices (all input here is virtual)",
@@ -44,6 +45,10 @@ def load_budgets(path):
     check(value, shape)
     require(value["launcher_every"] % 2, "an even launcher period would use one output only")
     return value
+
+
+def workload_interval(budgets):
+    return budgets["workload_usec"] // (budgets["output_count"] * budgets["workload_actions_per_output"])
 
 
 class Evidence:
@@ -236,20 +241,33 @@ def verify_launcher(evidence, steps, offset, budgets):
     return spread(values, budgets["launcher_open_p95_usec"], budgets["launcher_open_max_usec"], "launcher")
 
 
-def verify_storage(evidence, grants, blocks, offset, budgets):
-    report = {}
+def verify_storage(evidence, grants, blocks, offset, widths, budgets):
+    """Bytes held by each component's grant whenever one of its frames was shown.
+
+    The bar may hold `panel_slots` panel buffers, half for each output. Nothing
+    may hold more than it did in the first block that used it.
+    """
+    require(len(widths) == budgets["output_count"], "run does not name every output width")
+    bound = budgets["panel_slots"] * sum(widths) * budgets["bar_height"] * 4 // budgets["output_count"]
+    report = {"bar_byte_bound": bound}
     for role, grant in grants.items():
         peaks = []
-        for block in (b for b in blocks if b["kind"] == "interaction"):
+        # Only the bar is used in the 60-second workload, so it warms up there.
+        kinds = ("workload", "interaction", "idle") if role == "bar" else ("interaction",)
+        for block in (b for b in blocks if b["kind"] in kinds):
             rows = [f for f in evidence.frames if f["status"] == "presented"
                     and key(f, "connection_epoch content_grant_epoch") == grant
                     and block["start"] <= f["boot_usec"] - offset < block["end"]]
-            require(rows, f"{role} presented nothing in an interaction block")
+            require(rows, f"{role} presented nothing in a block that used it")
             peaks.append({name: max(f[name] for f in rows) for name in
                           ("staging_bytes", "resident_bytes", "retiring_bytes", "backing_bytes")})
-        for name in peaks[0]:
-            require(peaks[-1][name] <= peaks[0][name] * (100 + budgets["storage_growth_percent"]) // 100,
-                    f"{role} {name} grew between the first and last block")
+            total = max(sum(f[n] for n in ("staging_bytes", "resident_bytes", "retiring_bytes")) for f in rows)
+            peaks[-1]["owned_bytes"] = total
+            if role == "bar":
+                require(0 < total <= bound and 0 < peaks[-1]["backing_bytes"] <= bound,
+                        "bar storage is outside its panel slots")
+        for name in ("owned_bytes", "backing_bytes"):
+            require(max(p[name] for p in peaks) <= peaks[0][name], f"{role} {name} grew after warmup")
         report[role] = peaks
     return report
 
@@ -284,9 +302,10 @@ def verify_processes(samples, blocks, ticks, budgets):
 def verify(evidence, health, outcome, run, steps, samples, budgets, client=None):
     require(run["status"] == "complete", f"driver did not finish: {run['reason']}")
     blocks = run["blocks"]
-    require([b["kind"] for b in blocks] == ["interaction", "idle"] * budgets["blocks"]
+    require([b["kind"] for b in blocks] == ["workload"] + ["interaction", "idle"] * budgets["blocks"]
             and all(b["end"] - b["start"] == budgets[b["kind"] + "_usec"] for b in blocks),
             "soak blocks differ from the declared plan")
+    require(blocks[1]["start"] - blocks[0]["end"] >= budgets["warmup_usec"], "soak warmup was cut short")
     offset = run["start_boot_usec"] - run["start_usec"]
     require(abs(run["end_boot_usec"] - run["end_usec"] - offset) < 1_000_000, "machine slept during the soak")
     start, end = blocks[0]["start"], blocks[-1]["end"]
@@ -297,15 +316,16 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
     require(evidence.first_boot_usec <= run["start_boot_usec"], "journal rotated past the start of the soak")
     lost = {r.get("name") for r in evidence.rows["sophia_session_record_budget"]} & NEEDED
     require(not lost, f"journal suppressed {sorted(lost)}")
-    require(not [r for r in evidence.rows["sophia_live_session_lock"]
-                 if start <= r["boot_usec"] - offset < end], "the screen locked during the soak")
+    require(all(r.get("status") == "authenticator_ready" for r in evidence.rows["sophia_live_session_lock"]),
+            "the session locked")
     later = [r["seq"] for rows in evidence.rows.values() for r in rows if r["boot_usec"] - offset >= start]
     require(later, "journal has nothing from the soak")
     grants = verify_components(evidence, budgets, min(later), end + offset)
 
     joined = verify_clicks(evidence, steps, budgets)
+    workload = [j for j in joined if start <= j["step"]["usec"] < blocks[0]["end"]]
     expected = budgets["blocks"] * (budgets["interaction_usec"] // budgets["action_interval_usec"])
-    require(len(joined) == expected, "scripted click count differs from the plan")
+    require(len(joined) - len(workload) == expected, "scripted click count differs from the plan")
     require(all(key(j["issue"], "connection_epoch content_grant_epoch") == grants["bar"] for j in joined),
             "click belongs to another grant")
     complete, unqualified = native_frames(evidence, grants["bar"])
@@ -314,13 +334,17 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
     frames = client_frames(client, evidence, grants["bar"]) if client else {}
     unresolved = ["which workspace state a native frame shows: only Lom states it, so click to native "
                   "result is not scored" if frames else "click to native result: no Lom frame rows were kept"]
-    report = {}
+    report, short = {}, {}
     for output in outputs:
+        acks = [j["ack_usec"] for j in workload if j["step"]["output"] == output]
+        require(len(acks) == budgets["workload_actions_per_output"], "workload click count differs from the plan")
+        short[str(output)] = {"ack": spread(acks, budgets["ack_p95_usec"], budgets["ack_max_usec"], "ACK")}
         mine = [j for j in joined if j["step"]["output"] == output]
         times = sorted(t for (o, _), t in complete.items() if o == output)
         before = [t for t in times if t <= start]
         inside = [*before[-1:], *(t for t in times if start < t < end), *[t for t in times if t >= end][:1]]
-        require(before and inside[-1] >= end, f"output {output} frames do not span the soak")
+        require(before and before[0] <= start - budgets["workload_warmup_usec"] and inside[-1] >= end,
+                f"output {output} frames do not span the warmup and soak")
         gap = max(b - a for a, b in zip(inside, inside[1:]))
         require(gap <= budgets["panel_gap_max_usec"], f"output {output} panel stopped updating")
         report[str(output)] = {
@@ -331,9 +355,10 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
     return {
         "schema": 1, "status": "pass",
         "scope": "two_component_soak_virtual_input", "session_id": run["session_id"],
-        "duration_usec": end - start, "outputs": report,
+        "duration_usec": end - start,
+        "workload": {"duration_usec": budgets["workload_usec"], "outputs": short}, "outputs": report,
         "launcher_open": verify_launcher(evidence, steps, offset, budgets),
-        "storage_peaks_by_block": verify_storage(evidence, grants, blocks, offset, budgets),
+        "storage_peaks_by_block": verify_storage(evidence, grants, blocks, offset, run["output_widths"], budgets),
         "processes": verify_processes(samples, blocks, run["clock_ticks"], budgets),
         "frames_without_qualified_completion": unqualified,
         "budgets": budgets, "unresolved": unresolved, "not_covered": NOT_COVERED,
@@ -344,11 +369,11 @@ def pairs(path):
     return dict(line.split("=", 1) for line in Path(path).read_text().splitlines() if "=" in line)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session-dir", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         budgets = load_budgets(args.evidence / "soak_budgets.json")
         run = json.loads((args.evidence / "run.json").read_text())

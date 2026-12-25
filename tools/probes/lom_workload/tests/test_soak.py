@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -22,7 +23,7 @@ START = 100_000_000
 
 def budgets():
     return {**verify_soak.load_budgets(HERE / "soak_budgets.json"),
-            "blocks": 2, "interaction_usec": 40_000_000, "idle_usec": 20_000_000}
+            "blocks": 2, "warmup_usec": 10_000_000, "interaction_usec": 40_000_000, "idle_usec": 20_000_000}
 
 
 def words(record, /, **fields):
@@ -96,27 +97,33 @@ def soak_run(limits):
     publish(2_000_000)
     for output in (1, 2):
         frame(START - 500_000, output)
+    for output in (1, 2):
+        frame(START - limits["workload_warmup_usec"], output)
     at, count = START, 0
-    for _ in range(limits["blocks"]):
-        for kind in ("interaction", "idle"):
-            length = limits[kind + "_usec"]
-            for tick in range(0, length, 1_000_000):
-                if kind == "interaction" and tick % limits["action_interval_usec"] == 0:
-                    output = 1 + count % 2
-                    click(at + tick, output)
-                    if count % limits["launcher_every"] == limits["launcher_every"] - 1:
-                        opened = at + tick + 500_000
-                        steps.append({"usec": opened, "kind": "launcher", "output": output, "slot": None})
-                        for delay, status in ((10_000, "open_requested"), (11_000, "open_sent"),
-                                              (60_000, "open_presented")):
-                            add(opened + delay, words("sophia_native_launcher", status=status,
-                                                      output=output, opening=1))
-                        frame(opened + 60_000, output, epoch=2)
-                    count += 1
-                for output in (1, 2):
-                    frame(at + tick + 900_000, output)
+    for kind in ["workload", "warmup"] + ["interaction", "idle"] * limits["blocks"]:
+        if kind != "idle":
+            count = 0
+        length = limits[kind + "_usec"]
+        every = {"workload": verify_soak.workload_interval(limits),
+                 "interaction": limits["action_interval_usec"]}.get(kind)
+        for tick in range(0, length, 500_000):
+            if every and tick % every == 0:
+                output = 1 + count % 2
+                click(at + tick, output)
+                if kind == "interaction" and count % limits["launcher_every"] == limits["launcher_every"] - 1:
+                    opened = at + tick + 500_000
+                    steps.append({"usec": opened, "kind": "launcher", "output": output, "slot": None})
+                    for delay, status in ((10_000, "open_requested"), (11_000, "open_sent"),
+                                          (60_000, "open_presented")):
+                        add(opened + delay, words("sophia_native_launcher", status=status,
+                                                  output=output, opening=1))
+                    frame(opened + 60_000, output, epoch=2)
+                count += 1
+            for output in (1, 2) if tick % 1_000_000 == 0 else ():
+                frame(at + tick + 900_000, output)
+        if kind != "warmup":
             blocks.append({"kind": kind, "start": at, "end": at + length})
-            at += length
+        at += length
     for output in (1, 2):
         frame(at + 900_000, output)
     for slot in (0, 1):
@@ -130,6 +137,7 @@ def soak_run(limits):
     first = 500_000
     add(first, words("sophia_live_session_startup"))
     run = {"status": "complete", "reason": None, "session_id": "s", "clock_ticks": 100, "blocks": blocks,
+           "output_widths": [100, 100],
            "start_usec": 3_000_000, "start_boot_usec": 3_000_000 + OFFSET,
            "end_usec": at, "end_boot_usec": at + OFFSET}
     rows.sort(key=lambda row: row[0])
@@ -189,7 +197,8 @@ class SoakTests(unittest.TestCase):
     def test_complete_soak_passes_and_names_what_it_cannot_show(self):
         result = self.verify()
         self.assertEqual(result["status"], "pass")
-        self.assertEqual(result["outputs"]["1"]["ack"]["count"], 20)
+        self.assertEqual(result["outputs"]["1"]["ack"]["count"], 40)
+        self.assertEqual([result["workload"]["outputs"][o]["ack"]["count"] for o in "12"], [20, 20])
         self.assertEqual(result["outputs"]["1"]["ack"]["max_usec"], 2000)
         self.assertIn("no Lom frame rows", result["unresolved"][0])
         opened = {s["output"] for s in self.steps if s["kind"] == "launcher"}
@@ -198,11 +207,11 @@ class SoakTests(unittest.TestCase):
     def test_lom_rows_are_reported_but_never_scored(self):
         native = self.verify(client=True)["outputs"]["1"]["client_linked_native"]
         self.assertEqual((native["scored"], native["count"], native["max_usec"], native["within_budget"]),
-                         (False, 20, 40_000, True))
+                         (False, 40, 40_000, True))
         self.lom = [re.sub("indicator_generation=[0-9]+", "indicator_generation=1", line) for line in self.lom]
         result = self.verify(client=True)
         self.assertEqual(result["status"], "pass")
-        self.assertEqual(result["outputs"]["1"]["client_linked_native"]["clicks_without_frame"], 20)
+        self.assertEqual(result["outputs"]["1"]["client_linked_native"]["clicks_without_frame"], 40)
         self.assertIn("only Lom states it", result["unresolved"][0])
 
     def test_lom_cannot_claim_a_frame_the_host_did_not_present(self):
@@ -252,7 +261,7 @@ class SoakTests(unittest.TestCase):
         self.refuse("catalog_failed")
 
     def test_stalled_panel_and_failed_launcher_fail(self):
-        middle = self.run_file["blocks"][1]["start"]
+        middle = self.run_file["blocks"][2]["start"]
         self.rows = [r for r in self.rows if not (
             "native_completion schema=1 output=2" in r[1]
             and middle < r[0] - OFFSET < middle + 5_000_000)]
@@ -261,11 +270,31 @@ class SoakTests(unittest.TestCase):
         self.edit("open_presented", "open_presented", "open_dropped")
         self.refuse("launcher did not open")
 
-    def test_storage_growth_fails(self):
-        self.edit("status=presented output=1", "backing_bytes=9600", "backing_bytes=19200",
-                  which=len([1 for u, t in self.rows if "status=presented output=1" in t
-                             and u - OFFSET < self.run_file["blocks"][2]["end"]]) - 1)
-        self.refuse("backing_bytes grew")
+    def test_storage_growth_and_the_four_slot_ceiling(self):
+        def hold(size, block):
+            end = self.run_file["blocks"][block]["end"]
+            last = [t for u, t in self.rows if "status=presented output=1" in t and u - OFFSET < end
+                    and "content_grant_epoch=1" in t][-1]
+            self.edit(last, "bytes=9600", f"bytes={size}")
+
+        hold(9601, 3)
+        self.refuse("bar owned_bytes grew after warmup")
+        self.setUp()
+        hold(4 * 9600, 0)  # Exactly four panel buffers, reached while warming up.
+        self.assertEqual(self.verify()["storage_peaks_by_block"]["bar_byte_bound"], 4 * 9600)
+        self.setUp()
+        hold(4 * 9600 + 1, 0)
+        self.refuse("outside its panel slots")
+
+    def test_short_workload_needs_twenty_changes_on_each_output(self):
+        self.run_file["blocks"][0]["end"] += 1
+        self.refuse("differ from the declared plan")
+        self.setUp()
+        drop = self.steps.pop(39)["usec"]
+        event = next(t for _, t in self.rows if f"monotonic_usec={drop + 5000} " in t)
+        event = re.search(r" event_id=\d+ ", event)[0]
+        self.rows = [r for r in self.rows if not ("action_receipt" in r[1] and event in r[1])]
+        self.refuse("workload click count")
 
     def test_process_failures(self):
         end = self.run_file["blocks"][-1]["start"]
@@ -299,6 +328,9 @@ class SoakTests(unittest.TestCase):
         self.rows.sort(key=lambda row: row[0])
         self.refuse("locked")
         self.setUp()
+        self.rows.insert(0, (OFFSET, words("sophia_live_session_lock", status="authenticator_ready")))
+        self.verify()
+        self.setUp()
         self.run_file["end_boot_usec"] += 60_000_000
         self.refuse("slept")
 
@@ -319,9 +351,54 @@ class SoakTests(unittest.TestCase):
         self.assertGreater(row["rss_kib"], 0)
         self.assertGreater(row["switches"], 0)
 
+    def test_guard_accepts_only_the_unlocked_session_on_the_test_terminal(self):
+        import os
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch)
+            (path / "events-format").write_bytes(b"sophia-events-v1\n")
+            newest = path / "events.0.v1"
+            newest.write_bytes(segment(JournalTests.ROWS))
+            manifest = {"owner_pid": os.getpid(), "owner_start_ticks": 7,
+                        "owner_boot": Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+            write = lambda **change: (path / "manifest").write_text(
+                "".join(f"{k}={v}\n" for k, v in {**manifest, **change}.items()))
+            fields = ["S", "1", "1", "1", str(os.makedev(4, 4))] + ["0"] * 14 + ["7"]
+            with mock.patch.object(soak, "stat_fields", lambda pid: fields):
+                write()
+                guard = soak.Guard(path, "tty4")
+                guard.check()
+                for vt, change in (("tty7", {}), ("pts/3", {}), ("tty4", {"owner_boot": "other"}),
+                                   ("tty4", {"owner_start_ticks": 8})):
+                    write(**change)
+                    with self.assertRaises(InvalidEvidence):
+                        soak.Guard(path, vt)
+                write()
+                # The lock row arrives across a rotation, in the renamed segment.
+                with newest.open("ab") as out:
+                    out.write(segment([(0x10, 900, 9, "sophia_live_session_lock schema=1 status=locking")]))
+                newest.rename(path / "events.1.v1")
+                newest.write_bytes(segment([(0x10, 901, 9, "sophia_live_session_startup schema=1")]))
+                with self.assertRaisesRegex(InvalidEvidence, "session locked"):
+                    guard.check()
+                guard.check()  # Only new rows are read; the driver has already stopped.
+                with self.assertRaisesRegex(InvalidEvidence, "has locked"):
+                    soak.Guard(path, "tty4")
+
+    def test_a_refused_guard_sends_no_input(self):
+        device = mock.Mock()
+        guard = mock.Mock()
+        guard.check.side_effect = InvalidEvidence("the session locked")
+        driver = soak.Driver(mock.Mock(output=[(0, 0, 100)]), self.limits, device, mock.Mock(), guard)
+        driver.origins, driver.slots = {1: (0, 0, 100)}, {1: {0: 12, 1: 30}}
+        for call in (driver.home, lambda: driver.click(1, 0), driver.calibrate):
+            with self.assertRaises(InvalidEvidence):
+                call()
+        self.assertEqual(device.method_calls, [])
+
     def test_budget_file_is_strict(self):
         for change in (lambda b: b.pop("blocks"), lambda b: b.update(extra=1),
-                       lambda b: b.update(launcher_every=10), lambda b: b["rss_growth_kib"].pop("lom")):
+                       lambda b: b.update(launcher_every=10), lambda b: b["rss_growth_kib"].pop("lom"),
+                       lambda b: b.update(panel_slots=0)):
             value = json.loads((HERE / "soak_budgets.json").read_text())
             change(value)
             with tempfile.NamedTemporaryFile("w") as out:

@@ -1,5 +1,6 @@
 """Read Sophia's binary diagnostic journal (events.N.v1) as its text form."""
 
+import os
 from pathlib import Path
 
 from records import U64, InvalidEvidence
@@ -71,6 +72,33 @@ def row(data, at):
             raise InvalidEvidence("journal record length differs from its fields")
         text = " ".join(words)
     return stamps, text, end
+
+
+class Tail:
+    """New rows of a running session's journal, cheap enough to poll."""
+
+    def __init__(self, directory):
+        self.newest = Path(directory) / "events.0.v1"
+        self.stream, self.rest = self.newest.open("rb"), b""
+
+    def poll(self):
+        found = []
+        while True:
+            rotated = self.newest.stat().st_ino != os.fstat(self.stream.fileno()).st_ino
+            data, at = self.rest + self.stream.read(), 0
+            while at < len(data):
+                try:
+                    _, text, at = row(data, at)
+                except Partial:
+                    break
+                found.append(text)
+            self.rest = data[at:]
+            if not rotated:
+                return found
+            if self.rest:
+                raise InvalidEvidence("journal segment ended inside a record")
+            self.stream.close()
+            self.stream = self.newest.open("rb")
 
 
 def lines(directory, *, live=False):
