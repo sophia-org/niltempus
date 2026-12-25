@@ -14,6 +14,7 @@ import time
 STRIP = 24  # Hagia's tabStripHeight
 FOCUSED, SELECTED, HIDDEN = "305c8c", "414146", "1e1e22"
 CLIENTS = ("Left", "Right", "Third")  # in the order they open
+FILLS = ("cd0000", "00cd00", "0000ee")  # what t018_draw.sh leaves in each
 
 
 class Failed(AssertionError):
@@ -35,6 +36,10 @@ class Image:
         fields = dict(row.split(" ", 1) for row in head.decode().splitlines() if " " in row)
         self.width, self.height = int(fields["WIDTH"]), int(fields["HEIGHT"])
         check(len(self.pixels) == self.width * self.height * 4, "capture has the wrong size")
+
+    def count(self, colour):
+        """How many opaque pixels have exactly this colour."""
+        return self.pixels.count(bytes.fromhex(colour) + b"\xff")
 
     def at(self, x, y):
         at = (y * self.width + x) * 4
@@ -483,6 +488,7 @@ class Matrix:
                      saturated=self.t.count("sophia_live_capacity .*status=saturated", 0))
         with self.step("pressure.reveal"):
             strip, found, original = self.strip_of(self.who()["client"]), {}, {}
+            filled = {}
             for i in range(len(CLIENTS)):
                 after = self.tab(strip, i, len(CLIENTS))[1]
                 self.settle()
@@ -493,8 +499,11 @@ class Matrix:
                 # Diagnostic only: the middle of an 80x24 terminal of 6x13 cells
                 # kept at the bottom left, where a fill made before a resize stays.
                 original[after] = image.at(int((x - g["x"] + 243) * scale), int((y - g["y"] + height - 166) * scale))
+                # Diagnostic only: how much of the output has this terminal's fill,
+                # wherever a fill made before a resize ended up.
+                filled[after] = image.count(FILLS[CLIENTS.index(after)])
                 found[after] = image.at(int((x - g["x"] + width // 2) * scale), int((y - g["y"] + height // 2) * scale))
-            self.log("observed", centre=found, original=original,
+            self.log("observed", centre=found, original=original, filled=filled,
                      sizes=Path(f"{self.reads}.size").read_text().split("\n"))
             check(set(found) == set(CLIENTS), f"tabs selected {sorted(found)}")
             for client, channel in zip(CLIENTS, (0, 1, 2)):  # the fill each one drew last
