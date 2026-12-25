@@ -57,6 +57,9 @@ class PeerSelection(unittest.TestCase):
             with patch.object(t, 'Path', side_effect=lambda path: root / Path(path).name), \
                     patch.object(Path, 'samefile', samefile), patch.object(t, 'identity', return_value=(0, 9)):
                 self.assertEqual(t.peer(1, exe), (2, 9))
+                # A worker listed by /proc exits before the children file opens.
+                (root / '2/task/3').mkdir()
+                self.assertEqual(t.peer(1, exe), (2, 9))
                 (root / '2/exe').unlink()
                 (root / '2/exe').touch()
                 with self.assertRaisesRegex(RuntimeError, 'exactly one'):

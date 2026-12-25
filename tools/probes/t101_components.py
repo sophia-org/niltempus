@@ -127,7 +127,11 @@ def peer(pid, exe):
         path = Path(f'/proc/{child}')
         try:
             for task in (path / 'task').iterdir():
-                children.extend(map(int, (task / 'children').read_text().split()))
+                try:
+                    children.extend(map(int, (task / 'children').read_text().split()))
+                except (FileNotFoundError, ProcessLookupError):
+                    # An exiting worker does not invalidate the process's executable.
+                    continue
             try:
                 matches_exe = (path / 'exe').samefile(exe)
             except PermissionError:
@@ -139,7 +143,7 @@ def peer(pid, exe):
                 matches.append((child, identity(child)[1]))
         except (FileNotFoundError, ProcessLookupError):
             continue
-    require(len(matches) == 1, 'expected exactly one release process for ' + exe.name)
+    require(len(matches) == 1, f'expected exactly one release process for {exe.name}, found {len(matches)}')
     return matches[0]
 
 
@@ -341,6 +345,8 @@ def drive(root, log, pid, desk):
         wait(RETIRED, at)
         wait(rf'sophia_shell_component schema=1 status=negotiated slot={slot} role=\w+ '
              rf'connection_epoch={next_epoch} ', at)
+        if slot == 0:
+            bars(at, str(next_epoch))
         fresh = checked_peers(pid, bins)
         require(fresh[slot] != victim and fresh[1-slot] == previous[1-slot], 'wrong replacement')
         return fresh
@@ -392,16 +398,11 @@ def drive(root, log, pid, desk):
         chord('ret')
         marker('catalog', 'received', c)
 
-    at = len(current())
     peers = replace(0, second, 4)
-    bars(at, '4')
     survives('3')
     for done in range(2, len(REPLACED), 2):
         for slot, epoch, _ in REPLACED[done:done + 2]:
-            at = len(current())
             peers = replace(int(slot), peers, int(epoch))
-            if slot == '0':
-                bars(at, epoch)
             survives(REPLACED[done][1])
 
     # Hagia alone restarts: both components, the windows and the focus stay.
