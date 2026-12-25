@@ -1,5 +1,6 @@
 """Use only a private test socket, without connecting or sending commands."""
 import os
+import subprocess
 from pathlib import Path
 import socket
 import sys
@@ -29,13 +30,18 @@ class ComponentReference(unittest.TestCase):
 
     def test_logout_needs_a_single_matching_completion_even_if_the_reply_is_lost(self):
         complete = 'sophia_live_session_quiescence schema=3 status=complete reason=logout_complete elapsed_msec=81\n'
-        for outcome in ('completed', 'unknown'):
-            r.check_logout(outcome, complete)
+        def reply(code, outcome):
+            body = '{"outcome":"' + outcome + '"}'
+            return subprocess.CompletedProcess([], code, '' if code == 2 else body, body if code == 2 else '')
+
+        for code, outcome in ((0, 'completed'), (2, 'unknown')):
+            self.assertEqual(r.check_logout(reply(code, outcome), complete), outcome)
             for bad in ('', complete * 2, complete.replace('logout_complete', 'timeout')):
                 with self.assertRaisesRegex(ValueError, 'unconfirmed logout'):
-                    r.check_logout(outcome, bad)
-        with self.assertRaisesRegex(ValueError, 'logout refused'):
-            r.check_logout('refused', complete)
+                    r.check_logout(reply(code, outcome), bad)
+        for code, outcome in ((1, 'refused'), (2, 'not-invoked'), (2, 'completed'), (0, 'unknown')):
+            with self.assertRaisesRegex(ValueError, 'logout refused'):
+                r.check_logout(reply(code, outcome), complete)
 
     def test_no_device_before_seat_check(self):
         with patch.object(r.os, 'ttyname', return_value='/dev/tty7'), patch.object(r, 'Desktop') as device:

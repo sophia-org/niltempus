@@ -76,12 +76,14 @@ def session_args(root, bins):
             f"--factotum-agent={bins}/sophia-factotum", f"--factotum-pam-helper={bins}/sophia-factotum-pam"]
 
 
-def check_logout(outcome, output):
+def check_logout(reply, output):
     # The verified admin socket can close before the reply arrives. The wrapper
     # must also have exited cleanly and returned the VT, regardless of reply.
-    require(outcome in ("completed", "unknown"), "logout refused")
+    outcome = json.loads(reply.stdout or reply.stderr)["outcome"]
+    require((reply.returncode, outcome) in ((0, "completed"), (2, "unknown")), "logout refused")
     reasons = re.findall(r"^sophia_live_session_quiescence schema=3 status=complete reason=(\S+)", output, re.M)
     require(reasons == ["logout_complete"], "unconfirmed logout")
+    return outcome
 
 
 def run(root, release, drive):
@@ -123,15 +125,14 @@ def run(root, release, drive):
         components.check_session(pid, start, root, binary, log)
         socket = admin_socket(pid, log)
         reply = subprocess.run([binary, "msg", "--socket", socket, "--json", "session", "logout"],
-                               check=True, capture_output=True, text=True, timeout=10)
-        outcome = json.loads(reply.stdout)["outcome"]
+                               capture_output=True, text=True, timeout=10)
         require(wrapper.wait(timeout=25) == 0, "session exit")
     finally:
         if wrapper.poll() is None:
             # Let the installed wrapper run its own watchdog and VT cleanup.
             wrapper.wait(timeout=200)
     output = log.read_text(errors="replace")
-    check_logout(outcome, output)
+    outcome = check_logout(reply, output)
     require(output.count("status=clean app_groups=0 frontend_workers=0 namespace=revoked xauthority=removed") == 1
             and "sophia_shell_components_shutdown schema=1 status=quiescent" in output,
             "missing clean component shutdown")
