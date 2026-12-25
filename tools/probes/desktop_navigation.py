@@ -80,7 +80,10 @@ def drive(root, log, pid, desk):
     step('last window', a, (('ctrl', 'alt', 'esc'), LAST))
     step('last window again', b, (('ctrl', 'alt', 'esc'), LAST))
     home = empty('empty workspace', (('super', '2'), WORKSPACE_2))
-    step('workspace restored', b, (('super', '1'), WORKSPACE_1))
+    # Hagia clears focus on the empty workspace. Its scroller selects the
+    # first eligible ordinary window when this view has no current focus.
+    step('workspace restored', a, (('super', '1'), WORKSPACE_1))
+    step('next column after return', b, (('super', 'right'), COLUMN_NEXT))
     other = empty('empty output', ((*OUTPUT_KEYS, 'right'), OUTPUT_NEXT))
     t.require(home != other, 'output did not change')
     c = terminal()

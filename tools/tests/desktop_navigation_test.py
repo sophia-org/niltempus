@@ -92,7 +92,7 @@ class Navigation(unittest.TestCase):
         elif action == 12:
             self.clear()
         elif action == 11:
-            self.select(51)
+            self.select(50)
         elif action in (33, 34):
             self.output = {33: 2, 34: 1}[action]
             target = {33: 52 if self.opened > 2 else None, 34: 51}[action]
@@ -114,9 +114,14 @@ class Navigation(unittest.TestCase):
 
     def test_every_step(self):
         result = self.simulate()
-        self.assertEqual(len(result['steps']), 15)
+        self.assertEqual(len(result['steps']), 16)
         self.assertEqual([row[2] for row in result['terminal'] if row[1] == 'received'],
-                         [str(pid) for pid in (50, 50, 51, 50, 51, 51, 51, 52, 51, 51, 51, 50, 51)])
+                         [str(pid) for pid in (50, 50, 51, 50, 51, 50, 51, 51, 52, 51, 51, 51, 50, 51)])
+
+    def test_workspace_return_must_focus_the_first_eligible_window(self):
+        ordinary = self.ordinary
+        self.ordinary = lambda action: (self.commit(11), self.select(51)) if action == 11 else ordinary(action)
+        self.refuse('wrong focused client')
 
     def test_cancel_must_not_move_focus(self):
         modal = self.modal
