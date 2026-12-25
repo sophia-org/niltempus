@@ -116,3 +116,45 @@ production admission enforces its negotiated bounds continuously. Real retained
 cache/consumer coverage in the separate 1000-cycle tests is not replaced by
 these observations, and neither evidence class establishes process or GPU
 memory residency.
+
+## Installed two-component soak
+
+`soak.py` drives a running installed session (Lom bar and Bemenu launcher on two
+outputs) through the virtual desktop device. `verify_soak.py` judges the evidence
+after logout. The plan and limits are in `soak_budgets.json`: 60 seconds of
+warmup, then three blocks of 400 seconds of interaction and 200 seconds idle.
+**The limits are candidates until approved.** The driver copies the file into the
+evidence before it sends any input.
+
+Nobody else may use the pointer or keyboard during the run. Use synthetic
+content only: the kept output file holds whatever the applications print. Start
+the installed session entry with Lom's rows kept and full frame history:
+
+```sh
+BASH_ENV=$PWD/tools/probes/lom_workload/keep_component_output.sh \
+  SESSION_ENTRY --frame-history=full
+```
+
+Then run the driver beside it. Give one origin per output, and log out when it
+has finished:
+
+```sh
+python3 -B tools/probes/lom_workload/soak.py --session-dir SESSION_DIR \
+  --vt tty4 --origin 0,0 --origin 2560,0 --evidence NEW_DIR
+python3 -B tools/probes/lom_workload/verify_soak.py \
+  --session-dir SESSION_DIR --evidence NEW_DIR
+```
+
+The driver refuses a session without frame history, so it never sends input to
+an ordinary login. It finds the workspace buttons by sweeping each bar and
+matching the clicks to Sophia's own action records.
+
+Only Sophia's journal and the driver's process samples decide the result. They
+cover every click through ACK, admission, commit and published state; launcher
+opening; bar liveness by qualified native completions; protocol storage; memory
+growth; idle CPU and wakeups; restarts, locks, suspend and lost records.
+
+Click to native result is reported as `client_linked_native` and never scored.
+Both of its times come from Sophia, but only Lom states which workspace state a
+frame shows. `unresolved` and `not_covered` in the result list the rest. Passing
+says nothing about physical input devices.

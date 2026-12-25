@@ -77,6 +77,13 @@ CLIENT = {
     ),
 }
 
+# Later releases add these. Absent stays valid: the attended gate still runs an
+# older pinned Sophia and Lom.
+OPTIONAL = {
+    "sophia_shell_native_completion": {"drm_timestamp_monotonic": {"0", "1"}},
+    "lom_panel_candidate": {"raster_source": {"rendered", "reused"}},
+}
+
 
 def unsigned(text, *, zero=False):
     if len(text) > 20 or not re.fullmatch(r"[0-9]+", text):
@@ -103,15 +110,18 @@ def decode(line, specs):
             raise InvalidEvidence(f"duplicate {name}.{key}")
         fields[key] = value
     numbers, zero, enums = specs[name]
+    enums = {**enums, **{k: v for k, v in OPTIONAL.get(name, {}).items() if k in fields}}
     if set(fields) != {"schema", *numbers.split(), *enums}:
         raise InvalidEvidence(f"missing or unknown {name} fields")
-    if fields.pop("schema") != "1":
+    # Lom reports schema 2 when a GPU raster has no pixel checksum.
+    unchecked = name == "lom_panel_candidate" and fields.get("checksum") == "unavailable"
+    if fields.pop("schema") != ("2" if unchecked else "1"):
         raise InvalidEvidence(f"unsupported {name} schema")
     for field in numbers.split():
         fields[field] = unsigned(fields[field], zero=field in zero.split())
     for field, allowed in enums.items():
         if field == "checksum":
-            if not re.fullmatch(r"[0-9a-f]{16}", fields[field]):
+            if not unchecked and not re.fullmatch(r"[0-9a-f]{16}", fields[field]):
                 raise InvalidEvidence("invalid pixel checksum")
         elif fields[field] not in allowed:
             raise InvalidEvidence(f"invalid {name}.{field}")
@@ -119,13 +129,18 @@ def decode(line, specs):
 
 
 def read(path, specs):
-    with Path(path).open("rb") as stream:
-        data = stream.read(MAX_LOG_BYTES + 1)
-    if len(data) > MAX_LOG_BYTES:
-        raise InvalidEvidence("log exceeds evidence byte budget")
+    if Path(path).is_dir():
+        import journal  # It needs this module's names first.
+        lines = journal.lines(path)
+    else:
+        with Path(path).open("rb") as stream:
+            data = stream.read(MAX_LOG_BYTES + 1)
+        if len(data) > MAX_LOG_BYTES:
+            raise InvalidEvidence("log exceeds evidence byte budget")
+        lines = data.decode("utf-8", errors="strict").splitlines()
     result = {name: [] for name in specs}
     count = 0
-    for line in data.decode("utf-8", errors="strict").splitlines():
+    for line in lines:
         if len(line) > 16384:
             raise InvalidEvidence("record exceeds evidence line budget")
         record = decode(line, specs)

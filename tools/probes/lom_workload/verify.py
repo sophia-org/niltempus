@@ -120,7 +120,8 @@ class Capture:
                 self.unqualified += 1
                 continue
             require(completion["heads"] == first["heads"], "native completion head count differs")
-            if completion["timestamp_source"] != "kernel" or completion["missing_kernel_timestamp"] != "0":
+            if (completion["timestamp_source"] != "kernel" or completion["missing_kernel_timestamp"] != "0"
+                    or completion.get("drm_timestamp_monotonic") == "0"):
                 self.unqualified += 1
                 continue
             self.completed[identity] = completion["monotonic_usec"]
