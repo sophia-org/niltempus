@@ -1,0 +1,102 @@
+// t018 native tab run on crunch: Hagia with Narthex as the descriptor component.
+//
+// The bindings are t018_tab_reference.kdl plus output movement and frame
+// resizing. Both connected monitors are enabled at different scales. An agent
+// drives this through a virtual device on tty4. @NARTHEX@ and @READER@ are
+// filled in with the bound release's absolute paths before the run.
+schema 1
+
+policy {
+  layout "scroller"
+  layout-cycle "scroller" "frame-tree" "notion" "i3"
+}
+
+shell {
+  enabled #true
+  panel 28
+}
+
+shortcut {
+  profile "t018-native"
+  // The native workflow (verified by the existing native gate).
+  bind "Ctrl+Alt+Delete" "session:logout"
+  bind "Super+j" "policy:focus-window-below"
+  // Layout selection.
+  bind "Super+n" "policy:switch-layout"
+  bind "Super+Ctrl+Alt+1" "policy:layout-frame-tree"
+  bind "Super+Ctrl+Alt+2" "policy:layout-notion"
+  bind "Super+Ctrl+Alt+3" "policy:layout-i3"
+  // Tree navigation and movement, shared by the three tree layouts.
+  bind "Super+Left" "policy:focus-left"
+  bind "Super+Right" "policy:focus-right"
+  bind "Super+Up" "policy:focus-up"
+  bind "Super+Down" "policy:focus-down"
+  bind "Super+Shift+Left" "policy:move-window-left"
+  bind "Super+Shift+Right" "policy:move-window-right"
+  bind "Super+Shift+Up" "policy:move-window-up"
+  bind "Super+Shift+Down" "policy:move-window-down"
+  bind "Super+y" "policy:group-windows"
+  bind "Super+Shift+y" "policy:ungroup-window"
+  // Frame-tree and Notion cells and tabs.
+  bind "Super+s" "policy:frame-split-horizontal"
+  bind "Super+v" "policy:frame-split-vertical"
+  bind "Super+u" "policy:frame-unsplit"
+  bind "Super+Tab" "policy:frame-tab-next"
+  bind "Super+Shift+Tab" "policy:frame-tab-prev"
+  bind "Super+a" "policy:frame-focus-parent"
+  bind "Super+z" "policy:frame-focus-child"
+  // i3 containers.
+  bind "Super+Shift+s" "policy:split-tree-split-horizontal"
+  bind "Super+Shift+v" "policy:split-tree-split-vertical"
+  bind "Super+w" "policy:split-tree-layout-tabbed"
+  bind "Super+e" "policy:split-tree-layout-stacking"
+  bind "Super+Shift+e" "policy:split-tree-layout-toggle-split"
+  bind "Super+Shift+a" "policy:split-tree-focus-parent"
+  bind "Super+Shift+z" "policy:split-tree-focus-child"
+  // Fullscreen and floating occlusion.
+  bind "Super+Shift+f" "policy:toggle-fullscreen"
+  bind "Super+t" "policy:toggle-floating"
+  // Output movement and frame resizing.
+  bind "Super+o" "policy:focus-output-next"
+  bind "Super+m" "policy:move-to-output-next"
+  bind "Super+Ctrl+Left" "policy:frame-resize-left"
+  bind "Super+Ctrl+Right" "policy:frame-resize-right"
+  pointer-bind "Super+left" "policy:move"
+  pointer-bind "Super+right" "policy:resize"
+}
+
+session {
+  shell-component "metadata" "descriptor" {
+    executable "@NARTHEX@"
+    transport "9p2000.L"
+    gpu "denied"
+  }
+  application "left" { exec "/usr/bin/xterm" "-title" "Left" "-e" "@READER@" "Left"; }
+  application "right" { exec "/usr/bin/xterm" "-title" "Right" "-e" "@READER@" "Right"; }
+  application "third" { exec "/usr/bin/xterm" "-title" "Third" "-e" "@READER@" "Third"; }
+  startup "left" "right" "third"
+}
+
+// Flat motion, so the driver can place the pointer by relative steps.
+input { inherit-sophia #true; pointer { accel-profile "flat"; }; }
+output {
+  named "DP-2" {
+    policy-key 1
+    mode "2560x1440@120"
+    scale 1
+    position 0 0
+    focus-at-startup #true
+    enabled #true
+    vrr 0
+  }
+  named "HDMI-A-2" {
+    policy-key 2
+    mode "1920x1080@60"
+    scale 2
+    position 2560 0
+    enabled #true
+    vrr 0
+  }
+  inherit-sophia #false
+}
+broker { enabled #false; }
