@@ -440,7 +440,8 @@ class Matrix:
             check(clicked < at, "the replacement connected before the stale click")
             check(self.t.count("status=activation_admitted", start) == 0, "a stale tab was admitted")
             check(self.who()["client"] == holder, "a stale tab moved focus")
-            self.t.wait("status=descriptor_committed|sophia_reference status=presented", start, 10)
+            # No record marks the replacement's tabs as drawn (run rs1); the order
+            # check below fails if a second was not enough.
             time.sleep(1)
             self.order(strip, len(members))
 
