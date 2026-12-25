@@ -20,6 +20,7 @@ shortcut {
   profile "t018-native"
   // The native workflow (verified by the existing native gate).
   bind "Ctrl+Alt+Delete" "session:logout"
+  bind "Super+p" "session:window-switcher"
   bind "Super+j" "policy:focus-window-below"
   // Layout selection.
   bind "Super+n" "policy:switch-layout"
@@ -66,14 +67,17 @@ shortcut {
 }
 
 session {
+  // The driver reads geometry, captures pixels and logs out over 9P.
+  control "host-admin"
+  inspection "host-admin"
   shell-component "metadata" "descriptor" {
     executable "@NARTHEX@"
     transport "9p2000.L"
     gpu "denied"
   }
-  application "left" { exec "/usr/bin/xterm" "-title" "Left" "-e" "@READER@" "Left"; }
-  application "right" { exec "/usr/bin/xterm" "-title" "Right" "-e" "@READER@" "Right"; }
-  application "third" { exec "/usr/bin/xterm" "-title" "Third" "-e" "@READER@" "Third"; }
+  application "left" { exec "/usr/bin/xterm" "-title" "Left" "-e" "@READER@" "Left" "@READS@"; }
+  application "right" { exec "/usr/bin/xterm" "-title" "Right" "-e" "@READER@" "Right" "@READS@"; }
+  application "third" { exec "/usr/bin/xterm" "-title" "Third" "-e" "@READER@" "Third" "@READS@"; }
   startup "left" "right" "third"
 }
 
