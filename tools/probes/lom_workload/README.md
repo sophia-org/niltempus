@@ -116,3 +116,53 @@ production admission enforces its negotiated bounds continuously. Real retained
 cache/consumer coverage in the separate 1000-cycle tests is not replaced by
 these observations, and neither evidence class establishes process or GPU
 memory residency.
+
+## Installed two-component soak
+
+`run.sh RELEASE_DIR NEW_EVIDENCE_DIR` runs one installed session (Lom bar and
+Bemenu launcher on two outputs) on the isolated tty4 login that
+`tools/native_vt4` opens. Never start it from a desktop. It:
+
+1. checks the release directory, its owner and its `SHA256SUMS`, and that tty4 is
+   the active login of this user;
+2. starts the release's own login entry with `--frame-history=full`, and finds
+   the session record by process ancestry, release commit and binary hash;
+3. runs `soak.py`: 10 seconds of warmup, 60 seconds with 40 clicks (20 for each
+   output), 60 seconds of warmup, then three blocks of 400 seconds of
+   interaction and 200 seconds idle;
+4. logs out with `sophia msg session logout`, over the admin socket whose server
+   the kernel reports to be this session's own `sophia` process. The reply must be
+   `completed`. A lost reply is accepted only if the session then exits 0 and its
+   journal records a completed logout;
+5. runs `verify_soak.py` on the ended session.
+
+It takes about 34 minutes, so give the runner a bound of 2400 seconds. The exit
+status is 0 only for a pass. The evidence directory gets `session.json`,
+`soak/` and `verdict.json`; the journal stays in the session directory named in
+`session.json`. It never signals the session. If the logout fails, the run
+fails and the runner clears tty4.
+
+Before every input, `soak.py` checks that tty4 is in the foreground, that the same
+session still owns it, and that it has never locked. A change in the instant
+between that check and the event cannot be excluded. Nobody else may use the
+pointer or keyboard during the run, and only synthetic content may be shown: the
+kept output file holds whatever applications print.
+
+The limits in `soak_budgets.json` are the approved candidates. The driver copies
+the file into the evidence before it sends any input.
+
+Only Sophia's journal and the driver's process samples decide the result. Every
+click must change the workspace and is followed through ACK, admission, commit
+and published state. Other checks cover launcher opening, bar liveness by
+qualified native completions, memory growth, idle CPU and wakeups, restarts,
+locks, suspend and lost records.
+
+The bar may own four panel buffers, which is twice the bytes of the two panels,
+and neither component may own more than in the first block that used it. Sophia
+records byte totals whenever a frame is shown, not a slot count, so four slots
+follows from the byte limit and full-size panels.
+
+Click to native result is reported as `client_linked_native` and never scored.
+Both of its times come from Sophia, but only Lom states which workspace state a
+frame shows. `unresolved` and `not_covered` in the result list the rest. Passing
+says nothing about physical input devices.
