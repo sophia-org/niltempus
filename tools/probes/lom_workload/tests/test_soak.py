@@ -327,6 +327,23 @@ class SoakTests(unittest.TestCase):
         self.run_file.update(status="aborted", reason="tty4 is not in the foreground")
         self.refuse("driver did not finish")
 
+    def test_only_the_teardown_unlock_agent_record_is_accepted(self):
+        lock = lambda status: words("sophia_live_session_lock", status=status)
+        failed, logout = lock("authenticator_failed"), next(
+            i for i, (_, text) in enumerate(self.rows) if "logout_complete" in text)
+        when = self.rows[logout][0]
+        self.rows.insert(logout + 1, (when, failed))
+        self.verify()
+        for at, extra, reason in ((logout, failed, "unlock agent failed"),  # Before the logout, in the same millisecond.
+                                  (logout + 2, failed, "after logout"),
+                                  (logout + 2, lock("authenticator_ready"), "after logout"),
+                                  (logout + 2, lock("locked"), "after logout")):
+            with self.subTest(at=at, extra=extra):
+                self.setUp()
+                self.rows.insert(logout + 1, (when, failed))
+                self.rows.insert(at, (when, extra))
+                self.refuse(reason)
+
     def test_lock_and_sleep_fail(self):
         self.rows.append((START + OFFSET + 5, words("sophia_live_session_lock", status="locked")))
         self.rows.sort(key=lambda row: row[0])

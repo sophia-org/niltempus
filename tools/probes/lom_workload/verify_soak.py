@@ -299,6 +299,19 @@ def verify_processes(samples, blocks, ticks, budgets):
     return report
 
 
+def verify_logout(evidence):
+    """One completed logout, and no lock or unlock-agent trouble before it."""
+    done = [r["seq"] for r in evidence.rows["sophia_live_session_quiescence"]
+            if (r.get("status"), r.get("reason")) == ("complete", "logout_complete")]
+    require(len(done) == 1, "session did not end by logout")
+    locks = evidence.rows["sophia_live_session_lock"]
+    require(all(r.get("status") == "authenticator_ready" for r in locks if r["seq"] < done[0]),
+            "the session locked or its unlock agent failed")
+    # Sophia t380: closing the idle unlock agent during teardown logs one failure.
+    require([r.get("status") for r in locks if r["seq"] > done[0]] in ([], ["authenticator_failed"]),
+            "unexpected lock record after logout")
+
+
 def verify(evidence, health, outcome, run, steps, samples, budgets, client=None):
     require(run["status"] == "complete", f"driver did not finish: {run['reason']}")
     blocks = run["blocks"]
@@ -313,14 +326,10 @@ def verify(evidence, health, outcome, run, steps, samples, budgets, client=None)
             and health.get("storage_errors") == "0", "journal lost records")
     require(outcome.get("status") == "exited" and outcome.get("exit_status") == "0",
             "session did not end normally")
-    require([r for r in evidence.rows["sophia_live_session_quiescence"]
-             if (r.get("status"), r.get("reason")) == ("complete", "logout_complete")],
-            "session did not end by logout")
+    verify_logout(evidence)
     require(evidence.first_boot_usec <= run["start_boot_usec"], "journal rotated past the start of the soak")
     lost = {r.get("name") for r in evidence.rows["sophia_session_record_budget"]} & NEEDED
     require(not lost, f"journal suppressed {sorted(lost)}")
-    require(all(r.get("status") == "authenticator_ready" for r in evidence.rows["sophia_live_session_lock"]),
-            "the session locked")
     later = [r["seq"] for rows in evidence.rows.values() for r in rows if r["boot_usec"] - offset >= start]
     require(later, "journal has nothing from the soak")
     grants = verify_components(evidence, budgets, min(later), end + offset)
