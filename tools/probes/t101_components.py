@@ -20,7 +20,7 @@ import time
 CURRENT = Path('/opt/sophia-niltempus-desktop/current')
 CORE = '''schema 2
 session {
-    application-catalog "t101" launch-policy="trusted-host" { application "terminal"; }
+    application-catalog "t101" launch-policy="trusted-host" { application "catalog-terminal"; }
 }
 '''
 # No typed data enters the evidence. Each terminal reports only its own
@@ -62,13 +62,17 @@ def derive(profile, root):
     change('application-catalog "installed"', 'application-catalog "t101"')
     change('    browser "brave-origin"\n', '')
     change('    bind Super+b session:spawn-browser\n', '')
-    args = ' '.join(map(json.dumps, ['/usr/bin/xterm', '-e', '/usr/bin/sh',
-                                     str(root / 'reader'), 'before', str(root)]))
+    # The launcher catalog is scanned at login. Give it an independent
+    # receipt so it cannot be mistaken for either shortcut generation.
+    def recipe(name, label):
+        args = ['/usr/bin/xterm', '-e', '/usr/bin/sh', str(root / 'reader'), label, str(root)]
+        return 'application ' + json.dumps(name) + ' { exec ' + ' '.join(map(json.dumps, args)) + '; }'
+
+    initial = recipe('terminal', 'before')
     change('application "terminal" { exec "/usr/bin/kitty"; }',
-           'application "terminal" { exec ' + args + '; }')
+           initial + '\n    ' + recipe('catalog-terminal', 'catalog'))
     before = profile
-    change('"-e" "/usr/bin/sh" ' + json.dumps(str(root / 'reader')) + ' "before"',
-           '"-e" "/usr/bin/sh" ' + json.dumps(str(root / 'reader')) + ' "after"')
+    change(initial, recipe('terminal', 'after'))
     return before, profile
 
 
@@ -375,18 +379,18 @@ def drive(root, log, pid, desk):
     opens.append(picker('3'))
     at = chord('ret')
     started = wait(r'sophia_native_launcher schema=1 status=process_started transaction=[1-9]\d*', at)
-    c = marker('after', 'ready')
+    c = marker('catalog', 'ready')
     require(c not in (a, b), 'missing new client')
     wait(FOCUS, at + started.end())
     chord('ret')
-    marker('after', 'received', c)
+    marker('catalog', 'received', c)
 
     def survives(menu):
         opens.append(picker(menu))
         chord('esc')
         time.sleep(.35)
         chord('ret')
-        marker('after', 'received', c)
+        marker('catalog', 'received', c)
 
     at = len(current())
     peers = replace(0, second, 4)
@@ -408,13 +412,13 @@ def drive(root, log, pid, desk):
     wait(r'sophia_live_wm_configuration schema=2 status=committed\b', at + restarted.end())
     require(int(restarted[2]) == len(restarts) + 1, 'unexpected window manager restart count')
     chord('ret')
-    marker('after', 'received', c)
+    marker('catalog', 'received', c)
     for key, action, focused in (('left', 82, b), ('right', 81, c)):
         at = chord('super', key)
         wait(rf'sophia_live_wm schema=1 status=physical_action_committed action={action}\b', at)
         wait(FOCUS, at)
         chord('ret')
-        marker('after', 'received', focused)
+        marker('after' if focused == b else 'catalog', 'received', focused)
 
     raw = current()
     rows = check_records(raw, INITIAL + REPLACED, windows)

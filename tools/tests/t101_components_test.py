@@ -93,20 +93,20 @@ class TestComponents(unittest.TestCase):
             self.opening(2, 2),
             (('ret',), [], 'after 51 received'),
             self.opening(3, 3),
-            (('ret',), [START, FOCUS], 'after 52 ready'),
-            (('ret',), [], 'after 52 received'),
+            (('ret',), [START, FOCUS], 'catalog 52 ready'),
+            (('ret',), [], 'catalog 52 received'),
         ]
         # One opening after the first bar replacement and one after each later one.
         for opening, epoch in enumerate((3, 5, 5, 7, 7), 4):
             self.changes += [self.opening(opening, epoch), (('esc',), [], ''),
-                             (('ret',), [], 'after 52 received')]
+                             (('ret',), [], 'catalog 52 received')]
         self.changes += [
             (('ctrl', 'alt', 'shift', 'r'), RESTART, ''),
-            (('ret',), [], 'after 52 received'),
+            (('ret',), [], 'catalog 52 received'),
             (('super', 'left'), [COMMIT + '82', FOCUS], ''),
             (('ret',), [], 'after 51 received'),
             (('super', 'right'), [COMMIT + '81', FOCUS], ''),
-            (('ret',), [], 'after 52 received'),
+            (('ret',), [], 'catalog 52 received'),
         ]
 
     def opening(self, opening, epoch):
@@ -159,6 +159,25 @@ class TestComponents(unittest.TestCase):
               patch.object(t.os, 'close'),
               patch.object(t.time, 'sleep')):
             return t.drive(self.root, self.log, 1, self)
+
+    def test_catalog_has_an_independent_recipe_across_reload(self):
+        self.assertIn('application "catalog-terminal";', (self.root / 'core.kdl').read_text())
+        def catalog(profile):
+            return [line for line in (self.root / profile).read_text().splitlines()
+                    if 'application "catalog-terminal"' in line]
+        recipe = catalog('desktop.kdl')
+        self.assertEqual(len(recipe), 1)
+        self.assertIn('"catalog"', recipe[0])
+        self.assertEqual(recipe, catalog('after.kdl'))
+
+    def test_shortcut_receipt_cannot_substitute_for_catalog_launch(self):
+        for label in ('before', 'after'):
+            with self.subTest(label):
+                self.setUp()
+                i = next(i for i, change in enumerate(self.changes) if change[2] == 'catalog 52 ready')
+                self.changes[i] = (('ret',), [START, FOCUS], label + ' 52 ready')
+                with self.assertRaisesRegex(RuntimeError, 'wrong focused client'):
+                    self.simulate()
 
     def test_workflow_and_evidence(self):
         self.write('sophia_live_session_lock schema=1 status=authenticator_ready')

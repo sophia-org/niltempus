@@ -38,7 +38,11 @@ reference login does not require switching the whole release back.
   with a 240 second bound. Pin the candidate, runner, imported probes,
   both profile variants, core configuration, terminal reader, release path
   file and private Lom and Kleis configurations. This starts two providers,
-  changes the terminal recipe and retires only the identified test peers.
+  changes the terminal shortcut recipe and retires only the identified test peers.
+  The launcher uses a separate, unchanged catalog entry. Its receipt must
+  identify that command and the same process must receive subsequent Enter
+  events when focused. This visit does not test refreshing a catalog entry
+  whose command changed during the session.
   For t081 it kills the menu and the bar three times each. The other one
   must keep its process and grant, and no replacement may hold more panel
   storage than the first process of its role. It then restarts Hagia and
