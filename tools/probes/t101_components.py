@@ -124,7 +124,14 @@ def peer(pid, exe):
         try:
             for task in (path / 'task').iterdir():
                 children.extend(map(int, (task / 'children').read_text().split()))
-            if (path / 'exe').samefile(exe) and path.stat().st_uid == os.getuid():
+            try:
+                matches_exe = (path / 'exe').samefile(exe)
+            except PermissionError:
+                # Installed sessions protect the login helper's executable link.
+                if (path / 'comm').read_text().rstrip('\n') == 'sophia-factotum':
+                    continue
+                raise
+            if matches_exe and path.stat().st_uid == os.getuid():
                 matches.append((child, identity(child)[1]))
         except (FileNotFoundError, ProcessLookupError):
             continue

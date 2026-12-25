@@ -34,6 +34,38 @@ def show(output, epoch, backing=819200):
             f'connection_epoch={epoch} content_grant_epoch={epoch}')
 
 
+class PeerSelection(unittest.TestCase):
+    def test_skip_protected_helper_but_require_verified_component(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for pid, name in [(1, 'sophia-factotum'), (2, 'lom')]:
+                proc = root / str(pid)
+                task = proc / 'task' / str(pid)
+                task.mkdir(parents=True)
+                (task / 'children').write_text('2' if pid == 1 else '')
+                (proc / 'comm').write_text(name + '\n')
+            exe = root / 'lom'
+            exe.touch()
+            (root / '2/exe').symlink_to(exe)
+            original = Path.samefile
+
+            def samefile(path, other):
+                if path == root / '1/exe':
+                    raise PermissionError
+                return original(path, other)
+
+            with patch.object(t, 'Path', side_effect=lambda path: root / Path(path).name), \
+                    patch.object(Path, 'samefile', samefile), patch.object(t, 'identity', return_value=(0, 9)):
+                self.assertEqual(t.peer(1, exe), (2, 9))
+                (root / '2/exe').unlink()
+                (root / '2/exe').touch()
+                with self.assertRaisesRegex(RuntimeError, 'exactly one'):
+                    t.peer(1, exe)
+                (root / '1/comm').write_text('lom\n')
+                with self.assertRaises(PermissionError):
+                    t.peer(1, exe)
+
+
 class TestComponents(unittest.TestCase):
     vt = 'tty4'
 
