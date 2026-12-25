@@ -195,3 +195,27 @@ The installed profile has no such recipe, so the check fails there; do not add
 one. Each picture is reduced to a few colours inside the capture sandbox and is
 never saved. The expected colours are those of Lom's `minimal` theme at scale 1.
 The result describes the image Sophia composed, not what a monitor displays.
+
+## Calendar
+
+`calendar_popup.py` drives Lom's calendar (Lom t005) in the same kind of
+session, with the same `capture` recipe and arguments. It captures once before
+any input, so it stops there in a session that does not permit capture. On each
+output it opens the calendar from the first and last pixel of the clock, pages
+back and forward, and closes it. It then dismisses the calendar by clicking
+another workspace's button, which must not switch workspace, and clicks the
+same place again, which must.
+
+The two kinds of evidence are kept apart:
+
+* The journal decides the actions. Each click needs one issued receipt for that
+  exact target and one matching acknowledgement. An outside click has no record
+  of its own, so it is recognised by the one event number it uses up.
+* Untrusted session output carries the colours of each capture back, limited to
+  64 KiB for one capture. It decides only what the composed image showed.
+
+The calendar must be 340 by 280 at the place Sophia's placement rule gives. For
+a clock at the right end of a top bar that is the clock's left side, 5 pixels
+from the top, so the calendar covers part of the bar. Positions come from Lom's
+own layout for the `minimal` profile at scale 1 and widths 1280, 1920 and 2560;
+any other width is refused. It says nothing about displays or physical devices.

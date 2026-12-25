@@ -25,6 +25,8 @@ from verify_soak import Evidence, load_budgets, verify_clicks
 
 LIMIT_USEC = 120_000_000
 RECIPE = "capture"
+# Untrusted session output allowed for one capture. It supplies the colours and nothing else.
+CONSOLE_LIMIT = 64 * 1024
 # Lom's `minimal` theme: panel background, then (fill, bottom line) of a slot.
 BACKGROUND = "1c1c1cff"
 ACTIVE, INACTIVE = ["2d2d2dff", "6699ccff"], [BACKGROUND, BACKGROUND]
@@ -34,9 +36,17 @@ CAPTURE = ('if facts=$("$1" capture "$2" --output /tmp/t081.pam); then '
            'echo; echo "t081_pixels $4 refused"')
 
 
-def capture_command(store_sophia, output, nonce, bar, xs):
+def capture_command(store_sophia, output, nonce, bar, xs, script=pixel_summary):
     return ["/usr/bin/sh", "-c", CAPTURE, "sh", str(store_sophia), str(output),
-            Path(pixel_summary.__file__).read_text(), nonce, str(bar), " ".join(map(str, xs))]
+            Path(script.__file__).read_text(), nonce, str(bar), " ".join(map(str, xs))]
+
+
+def console_since(log, start):
+    with log.open("rb") as stream:
+        stream.seek(start)
+        data = stream.read(CONSOLE_LIMIT + 1)
+    require(len(data) <= CONSOLE_LIMIT, "too much untrusted output during one capture")
+    return data.decode(errors="replace")
 
 
 def summary_in(text, nonce):
@@ -100,16 +110,20 @@ class Check(soak.Driver):
             self.wait(soak.usec() + 200_000)
         return result
 
-    def capture(self, output, active):
+    def picture(self, output, numbers, script=pixel_summary):
         self.guard.check()
         require(soak.usec() < self.deadline, "the check ran out of time")
-        slots, nonce = sorted(self.slots[output]), secrets.token_hex(8)
+        log, nonce = self.args.session_dir / "untrusted-session-output.log", secrets.token_hex(8)
+        start = log.stat().st_size
         command = capture_command(self.args.store_sophia, output, nonce, self.budgets["bar_height"],
-                                  [self.slots[output][s] for s in slots])
+                                  numbers, script)
         subprocess.run([self.args.sophia, "launch", "--socket", self.launch, "--recipe", RECIPE, "--", *command],
                        check=True, stdout=subprocess.DEVNULL, timeout=35)
-        log = self.args.session_dir / "untrusted-session-output.log"
-        picture = self.until(lambda: summary_in(log.read_text(errors="replace"), nonce), 15, "a capture")
+        return self.until(lambda: summary_in(console_since(log, start), nonce), 15, "a capture")
+
+    def capture(self, output, active):
+        slots = sorted(self.slots[output])
+        picture = self.picture(output, [self.slots[output][s] for s in slots])
         self.captures.append({"output": output, "active": active, "slots": slots, "picture": picture})
 
     def run(self):
@@ -124,8 +138,8 @@ class Check(soak.Driver):
         return verify(self.captures, {o: origin[2] for o, origin in self.origins.items()}, self.budgets["bar_height"])
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, kind=Check, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--session-dir", type=Path, required=True)
     parser.add_argument("--vt", required=True, help="foreground terminal, for example tty4")
     parser.add_argument("--sophia", type=Path, required=True, help="the program the session runs")
@@ -151,7 +165,7 @@ def main(argv=None):
     try:
         with (args.evidence / "steps.jsonl").open("x") as out, soak.desktop.Desktop(args.vt) as device:
             time.sleep(2)  # The session has to notice the new device.
-            check = Check(args, budgets, device, out, guard, launch)
+            check = kind(args, budgets, device, out, guard, launch)
             result = check.run()
     except (InvalidEvidence, soak.desktop.WrongTerminal, OSError, ValueError, KeyError,
             subprocess.SubprocessError) as error:
