@@ -124,6 +124,7 @@ def main():
         require(f'config "{path}"' in profile and st.st_uid == os.getuid()
                 and st.st_mode == 0o100600, f"unexpected {name} config or permissions")
         private[name] = digest(path)
+    os.umask(0o077)  # Keep the staged policy private even under a shared development umask.
     with tempfile.TemporaryDirectory() as tmp:
         checks = controls(root, profile, Path(tmp))
     print(json.dumps(dict(release=manifest["release_id"], integration=args.integration,
