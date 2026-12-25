@@ -233,6 +233,12 @@ class TestComponents(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'wrong focused'):
             self.simulate()
 
+    def test_console_output_is_bounded(self):
+        with (patch.object(t, 'CONSOLE_LIMIT', self.log.stat().st_size - 1),
+              self.assertRaisesRegex(RuntimeError, 'too much session console')):
+            self.simulate()
+        self.assertFalse(self.events)
+
     def test_wrong_focused_client(self):
         self.changes[-1] = (('ret',), [], 'after 51 received')
         with self.assertRaisesRegex(RuntimeError, 'wrong focused'):

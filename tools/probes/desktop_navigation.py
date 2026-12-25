@@ -98,5 +98,5 @@ def drive(root, log, pid, desk):
     raw = visit.current()
     t.require(not re.search(REFUSED, raw), 'an action was refused or the window manager restarted')
     t.require(t.checked_peers(pid, visit.bins) == peers, 'a component was replaced')
-    return dict(release=visit.release.name, steps=steps, terminal=visit.results,
+    return dict(release=visit.release.name, evidence=t.EVIDENCE, steps=steps, terminal=visit.results,
                 grants=t.check_records(raw, t.INITIAL))

@@ -175,8 +175,10 @@ def eventually(test, what):
 
 
 INITIAL = [('0', '1', '1'), ('1', '2', '2')]
+CONSOLE_LIMIT = 16 * 1024 * 1024  # The session console also carries untrusted application output.
 REPLACEMENTS = 3  # Of each component, menu first, with one epoch for each start.
 REPLACED = [(slot, str(epoch), str(epoch)) for epoch, slot in enumerate('10' * REPLACEMENTS, 3)]
+EVIDENCE = 'session console, shared with untrusted application output; not journal records'
 STORAGE = re.compile(r'sophia_live_shell_content schema=1 status=presented output=\d+ .*?'
                      r'staging_bytes=(\d+) resident_bytes=(\d+) retiring_bytes=(\d+) backing_bytes=(\d+) '
                      r'connection_epoch=(\d+) content_grant_epoch=\d+\b')
@@ -256,7 +258,10 @@ class Visit:
     def current(self):
         self.desk.check()
         check_session(self.pid, self.start, self.root, self.bins / 'sophia', self.log)
-        raw = self.log.read_text(errors='replace')
+        with self.log.open('rb') as stream:
+            data = stream.read(CONSOLE_LIMIT + 1)
+        require(len(data) <= CONSOLE_LIMIT, 'too much session console output')
+        raw = data.decode(errors='replace')
         # The unlock agent starts at login, before any lock request.
         require(not re.search(r'sophia_live_session_lock (?!schema=1 status=authenticator_ready(?:\r?\n|$))'
                               r'|sophia_live_session_cleanup |'
@@ -412,7 +417,7 @@ def drive(root, log, pid, desk):
     require(len(set(opens)) == len(opens) and raw.count('sophia_native_launcher schema=1 status=process_started ') == 1
             and raw.count('sophia_live_desktop_profile schema=2 status=reload_applied ') == 1,
             'unexpected openings, launches or reloads')
-    return dict(release=release.name, providers=[first, second, peers], grants=rows,
+    return dict(release=release.name, evidence=EVIDENCE, providers=[first, second, peers], grants=rows,
                 openings=opens, terminal=results, reload_generation=2, signal_offsets=windows,
                 storage=check_storage(raw), window_manager_epoch=int(restarted[1]))
 
