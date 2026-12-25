@@ -17,9 +17,10 @@ from soak import BAR_Y, usec
 from verify import key, require
 from verify_soak import Evidence
 
-# Lom t005 at scale 1 with the `minimal` profile, from its own layout. Lom embeds
-# its fonts. The clock target ends at the screen edge; at 1280 it is cut short.
-CLOCK_LEFT = {1280: 1161, 1920: 1781, 2560: 2421}
+# Lom 2338b8a at scale 1, from its own layout of the installed ~/.config/lom/config.kdl:
+# workspaces, and a clock of `%H:%M:%S` alone at the right end. Lom embeds its fonts.
+# The guest's copy only adds `renderer "cpu"`, which moves nothing.
+CLOCK_LEFT = {1280: 1203, 1920: 1843, 2560: 2484}
 SIZE, GAP, HEADER = (340, 280), 5, 44
 ROW_Y = HEADER + 12
 ACTION = "connection_epoch content_grant_epoch event_id output candidate_generation presentation_epoch " \

@@ -169,7 +169,7 @@ class CalendarTests(unittest.TestCase):
 
     def test_placement_follows_the_roomiest_side_that_fits(self):
         for anchor, width, height, expected in (
-                (1161, 1280, 800, (816, 5)), (1781, 1920, 1080, (1436, 5)), (2421, 2560, 1440, (2076, 5)),
+                (1203, 1280, 800, (858, 5)), (1843, 1920, 1080, (1498, 5)), (2484, 2560, 1440, (2139, 5)),
                 (700, 1280, 800, (705, 29)),     # More room below.
                 (776, 1280, 800, (781, 29)),     # Equal room: below, away from the bar.
                 (777, 1280, 800, (432, 5)),
@@ -192,17 +192,17 @@ class CalendarTests(unittest.TestCase):
     def test_the_sandbox_command_reports_the_calendar(self):
         with tempfile.TemporaryDirectory() as scratch:
             fake, image = Path(scratch, "sophia"), Path(scratch, "image")
-            image.write_bytes(pam(1280, 800, (816, 5, 340, 280)))
+            image.write_bytes(pam(1280, 800, (858, 5, 340, 280)))
             fake.write_text(f'#!/bin/sh\ncp {image} "$4"; echo output=$2 presentation_generation=7\n')
             fake.chmod(0o755)
-            command = empty_workspaces.capture_command(fake, 1, "ab12", BAR, [816, 5, 340, 280, 44], calendar_summary)
+            command = empty_workspaces.capture_command(fake, 1, "ab12", BAR, [858, 5, 340, 280, 44], calendar_summary)
             # Sophia refuses a launch argument above 4096 bytes. Keep /tmp private to this test.
             self.assertLess(max(len(word.encode()) for word in command), 4096)
             command[2] = command[2].replace("/tmp/", scratch + "/")
             text = subprocess.run(command, capture_output=True, text=True, check=True).stdout
             found = empty_workspaces.summary_in(text, "ab12")
             self.assertEqual((found["output"], found["found"], found["edge"], found["today"]),
-                             ("1", [816, 24, 1155, 284], [popup.BACKGROUND], 2))
+                             ("1", [858, 24, 1197, 284], [popup.BACKGROUND], 2))
             self.assertLess(len(json.dumps(found)), 600)
 
     def test_untrusted_output_is_bounded_and_starts_at_the_capture(self):

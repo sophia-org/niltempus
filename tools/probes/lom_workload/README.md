@@ -216,6 +216,7 @@ The two kinds of evidence are kept apart:
 
 The calendar must be 340 by 280 at the place Sophia's placement rule gives. For
 a clock at the right end of a top bar that is the clock's left side, 5 pixels
-from the top, so the calendar covers part of the bar. Positions come from Lom's
-own layout for the `minimal` profile at scale 1 and widths 1280, 1920 and 2560;
-any other width is refused. It says nothing about displays or physical devices.
+from the top, so the calendar covers part of the bar. Positions come from the
+layout Lom 2338b8a gives the installed `~/.config/lom/config.kdl` (workspaces and
+a `%H:%M:%S` clock only) at scale 1 and widths 1280, 1920 and 2560. Any other
+width is refused. Measure again if that profile, its fonts or the header change. It says nothing about displays or physical devices.
