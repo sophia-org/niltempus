@@ -113,6 +113,7 @@ class TestComponents(unittest.TestCase):
             return t.drive(self.root, self.log, 1, self)
 
     def test_workflow_and_evidence(self):
+        self.write('sophia_live_session_lock schema=1 status=authenticator_ready')
         before = (self.root / 'desktop.kdl').read_text()
         self.assertEqual((self.root / 'desktop.kdl').stat().st_mode & 0o777, 0o600)
         result = self.simulate()

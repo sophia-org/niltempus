@@ -236,7 +236,9 @@ def drive(root, log, pid, desk):
         desk.check()
         check_session(pid, start, root, bins / 'sophia', log)
         raw = log.read_text(errors='replace')
-        require(not re.search(r'sophia_live_session_lock |sophia_live_session_cleanup |'
+        # The unlock agent starts at login, before any lock request.
+        require(not re.search(r'sophia_live_session_lock (?!schema=1 status=authenticator_ready(?:\r?\n|$))'
+                              r'|sophia_live_session_cleanup |'
                               r'namespace=revoked|status=(reload_declined|runtime_fatal)', raw),
                 'lock, teardown or failed session')
         return raw
