@@ -2,7 +2,7 @@
 //
 // The bindings are t018_tab_reference.kdl plus output movement and frame
 // resizing. Both connected monitors are enabled at different scales. An agent
-// drives this through a virtual device on tty4. @NARTHEX@ and @READER@ are
+// drives this through a virtual device on tty4. @NARTHEX@, @START@ and @READS@ are
 // filled in with the bound release's absolute paths before the run.
 schema 1
 
@@ -75,9 +75,9 @@ session {
     transport "9p2000.L"
     gpu "denied"
   }
-  application "left" { exec "/usr/bin/xterm" "-title" "Left" "-e" "@READER@" "Left" "@READS@"; }
-  application "right" { exec "/usr/bin/xterm" "-title" "Right" "-e" "@READER@" "Right" "@READS@"; }
-  application "third" { exec "/usr/bin/xterm" "-title" "Third" "-e" "@READER@" "Third" "@READS@"; }
+  application "left" { exec "@START@" "Left" "@READS@"; }
+  application "right" { exec "@START@" "Right" "@READS@"; }
+  application "third" { exec "@START@" "Third" "@READS@"; }
   startup "left" "right" "third"
 }
 
