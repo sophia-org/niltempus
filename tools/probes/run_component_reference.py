@@ -76,6 +76,14 @@ def session_args(root, bins):
             f"--factotum-agent={bins}/sophia-factotum", f"--factotum-pam-helper={bins}/sophia-factotum-pam"]
 
 
+def check_logout(outcome, output):
+    # The verified admin socket can close before the reply arrives. The wrapper
+    # must also have exited cleanly and returned the VT, regardless of reply.
+    require(outcome in ("completed", "unknown"), "logout refused")
+    reasons = re.findall(r"^sophia_live_session_quiescence schema=3 status=complete reason=(\S+)", output, re.M)
+    require(reasons == ["logout_complete"], "unconfirmed logout")
+
+
 def run(root, release, drive):
     require(os.getuid() == 1000 and os.ttyname(0) == "/dev/tty4"
             and Path("/sys/class/tty/tty0/active").read_text().strip() == "tty4", "wrong seat")
@@ -116,20 +124,21 @@ def run(root, release, drive):
         socket = admin_socket(pid, log)
         reply = subprocess.run([binary, "msg", "--socket", socket, "--json", "session", "logout"],
                                check=True, capture_output=True, text=True, timeout=10)
-        require(json.loads(reply.stdout)["outcome"] == "completed", "unconfirmed logout")
+        outcome = json.loads(reply.stdout)["outcome"]
         require(wrapper.wait(timeout=25) == 0, "session exit")
     finally:
         if wrapper.poll() is None:
             # Let the installed wrapper run its own watchdog and VT cleanup.
             wrapper.wait(timeout=200)
     output = log.read_text(errors="replace")
+    check_logout(outcome, output)
     require(output.count("status=clean app_groups=0 frontend_workers=0 namespace=revoked xauthority=removed") == 1
             and "sophia_shell_components_shutdown schema=1 status=quiescent" in output,
             "missing clean component shutdown")
     require("status=returned phase=handoff installed=true exit_status=0 emergency=false" in
             log.with_name("lifecycle.log").read_text(), "failed VT return")
     with (root / "component-results.json").open("x") as stream:
-        json.dump(dict(result, log_sha256=digest(log)), stream, indent=2)
+        json.dump(dict(result, logout=outcome, log_sha256=digest(log)), stream, indent=2)
 
 
 def main():

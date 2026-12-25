@@ -27,6 +27,16 @@ class ComponentReference(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.admin_socket(os.getpid(), log)
 
+    def test_logout_needs_a_single_matching_completion_even_if_the_reply_is_lost(self):
+        complete = 'sophia_live_session_quiescence schema=3 status=complete reason=logout_complete elapsed_msec=81\n'
+        for outcome in ('completed', 'unknown'):
+            r.check_logout(outcome, complete)
+            for bad in ('', complete * 2, complete.replace('logout_complete', 'timeout')):
+                with self.assertRaisesRegex(ValueError, 'unconfirmed logout'):
+                    r.check_logout(outcome, bad)
+        with self.assertRaisesRegex(ValueError, 'logout refused'):
+            r.check_logout('refused', complete)
+
     def test_no_device_before_seat_check(self):
         with patch.object(r.os, 'ttyname', return_value='/dev/tty7'), patch.object(r, 'Desktop') as device:
             with self.assertRaises(ValueError):
