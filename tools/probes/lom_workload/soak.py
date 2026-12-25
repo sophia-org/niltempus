@@ -249,6 +249,9 @@ class Driver:
                 self.wait(usec() + budgets["workload_warmup_usec"])
             elif len(self.blocks) == 1:
                 self.wait(usec() + budgets["warmup_usec"])
+            if kind != "idle":
+                # Relative motion cannot recover an intervening pointer move during idle.
+                self.home()
             start = usec()
             end = start + budgets[kind + "_usec"]
             if kind == "workload":

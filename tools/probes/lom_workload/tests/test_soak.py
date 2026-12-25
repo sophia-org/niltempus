@@ -329,12 +329,23 @@ class SoakTests(unittest.TestCase):
 
     def test_the_driver_stays_for_a_frame_after_the_last_block(self):
         limits, now = budgets(), [START]
-        driver = soak.Driver(None, limits, None, None, None)
+        homes = []
+        device = mock.Mock()
+        driver = soak.Driver(None, limits, device, None, mock.Mock())
         driver.calibrate = lambda: None
-        driver.interact = lambda start, end, *_: now.__setitem__(0, end)
+        device.move.side_effect = lambda dx, dy: homes.append((now[0], dx, dy))
+
+        def interact(start, end, *_):
+            self.assertEqual(driver.position, (0, 0))
+            driver.position = (2564, 12)
+            now[0] = end
+
+        driver.interact = interact
         driver.wait = lambda until: now.__setitem__(0, max(now[0], until))
         with mock.patch.object(soak, "usec", lambda: now[0]):
             driver.run()
+        self.assertEqual(homes, [(block["start"], -20000, -20000)
+                                 for block in driver.blocks if block["kind"] != "idle"])
         self.assertEqual(driver.blocks[-1]["kind"], "idle")
         self.assertGreaterEqual(now[0], driver.blocks[-1]["end"] + limits["panel_gap_max_usec"])
 
