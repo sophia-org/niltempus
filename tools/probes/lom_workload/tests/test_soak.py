@@ -327,6 +327,17 @@ class SoakTests(unittest.TestCase):
         self.run_file.update(status="aborted", reason="tty4 is not in the foreground")
         self.refuse("driver did not finish")
 
+    def test_the_driver_stays_for_a_frame_after_the_last_block(self):
+        limits, now = budgets(), [START]
+        driver = soak.Driver(None, limits, None, None, None)
+        driver.calibrate = lambda: None
+        driver.interact = lambda start, end, *_: now.__setitem__(0, end)
+        driver.wait = lambda until: now.__setitem__(0, max(now[0], until))
+        with mock.patch.object(soak, "usec", lambda: now[0]):
+            driver.run()
+        self.assertEqual(driver.blocks[-1]["kind"], "idle")
+        self.assertGreaterEqual(now[0], driver.blocks[-1]["end"] + limits["panel_gap_max_usec"])
+
     def test_only_the_teardown_unlock_agent_record_is_accepted(self):
         lock = lambda status: words("sophia_live_session_lock", status=status)
         failed, logout = lock("authenticator_failed"), next(

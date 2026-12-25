@@ -258,6 +258,8 @@ class Driver:
             else:
                 self.wait(end)
             self.blocks.append({"kind": kind, "start": start, "end": end})
+        # The verifier needs a panel frame after the last block, before logout.
+        self.wait(usec() + budgets["panel_gap_max_usec"])
 
 
 def main(argv=None):
