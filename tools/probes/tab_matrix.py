@@ -426,7 +426,8 @@ class Matrix:
             start = self.t.mark()
             self.log("input", kind="stop-shell", pid=int(found[1]))
             self.t.run(["sh", "-c", f"kill {int(found[1])}"])
-            self.t.wait(r"sophia_live_metadata_shell .*status=(transport_)?(unavailable|disconnected|failed|revoked)", start, 5)
+            # No record marks the loss on this path (runs ho1, ho2): the next one is
+            # the replacement's. The click goes at once; the check below orders them.
             index = (other + 1) % len(members)
             x = strip[0] + strip[2] * (2 * index + 1) // (2 * len(members))
             self.t.point(x, strip[1] + STRIP // 2)
