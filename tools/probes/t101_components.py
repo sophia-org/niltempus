@@ -211,6 +211,14 @@ def checked_peers(pid, bins):
     return tuple(peer(pid, bins / name) for name in ('lom', 'bemenu-sophia'))
 
 
+def check_fixture(root, release):
+    profile = (release / 'share/sophia-niltempus-desktop/desktop.kdl').read_text()
+    before, after = derive(profile, root)
+    require((root / 'desktop.kdl').read_text() == before and (root / 'after.kdl').read_text() == after
+            and (root / 'core.kdl').read_text() == CORE and (root / 'reader').read_text() == READER
+            and not (root / 'markers').read_bytes(), 'changed or reused test directory')
+
+
 def drive(root, log, pid, desk):
     """Pass an already scoped uinput_desktop.Desktop or use the guarded CLI."""
     release = CURRENT.resolve(strict=True)
@@ -218,11 +226,7 @@ def drive(root, log, pid, desk):
             and root.stat().st_mode & 0o077 == 0, 'need private session directory')
     require((root / 'release').read_text() == str(release), 'installed release changed')
     bins = release / 'target/release'
-    profile = (release / 'share/sophia-niltempus-desktop/desktop.kdl').read_text()
-    before, after = derive(profile, root)
-    require((root / 'desktop.kdl').read_text() == before and (root / 'after.kdl').read_text() == after
-            and (root / 'core.kdl').read_text() == CORE and (root / 'reader').read_text() == READER
-            and not (root / 'markers').read_bytes(), 'changed or reused test directory')
+    check_fixture(root, release)
     start = identity(pid)[1]
     require(desk.vt == 'tty4', 'not the isolated VT')
     results = []

@@ -1,0 +1,50 @@
+"""Use only a private test socket, without connecting or sending commands."""
+import os
+from pathlib import Path
+import socket
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'probes'))
+import run_component_reference as r
+
+
+class ComponentReference(unittest.TestCase):
+    def test_listener_must_belong_to_the_expected_process(self):
+        with tempfile.TemporaryDirectory() as d, socket.socket(socket.AF_UNIX) as listener:
+            endpoint = d + '/admin.9p'
+            line = 'sophia_control schema=1 status=enabled access=host-admin transport=9p2000.L socket=' + endpoint
+            log = Path(d) / 'log'
+            log.write_text(line + '\n')
+            with self.assertRaises(RuntimeError):
+                r.admin_socket(os.getpid(), log)
+            listener.bind(endpoint)
+            listener.listen(1)
+            self.assertEqual(r.admin_socket(os.getpid(), log), endpoint)
+            log.write_text(line + '\n' + line)
+            with self.assertRaises(ValueError):
+                r.admin_socket(os.getpid(), log)
+
+    def test_no_device_before_seat_check(self):
+        with patch.object(r.os, 'ttyname', return_value='/dev/tty7'), patch.object(r, 'Desktop') as device:
+            with self.assertRaises(ValueError):
+                r.run(Path('unused'), Path('unused'))
+            device.assert_not_called()
+
+    def test_wrong_release_refused_before_verification(self):
+        with patch.object(r.subprocess, 'run') as invoke, self.assertRaises(ValueError):
+            r.verify_installed(Path('/tmp/old'), dict(release='old'))
+        invoke.assert_not_called()
+
+    def test_explicit_limits_and_profile(self):
+        args = r.session_args(Path('/private'), Path('/bin'))
+        self.assertIn('--desktop-profile=/private/desktop.kdl', args)
+        self.assertIn('--config=/private/core.kdl', args)
+        self.assertIn('--max-runtime-ms=150000', args)
+        self.assertIn('--input-seat=seat0', args)
+
+
+if __name__ == '__main__':
+    unittest.main()
