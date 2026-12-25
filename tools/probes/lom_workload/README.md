@@ -166,3 +166,32 @@ Click to native result is reported as `client_linked_native` and never scored.
 Both of its times come from Sophia, but only Lom states which workspace state a
 frame shows. `unresolved` and `not_covered` in the result list the rest. Passing
 says nothing about physical input devices.
+
+## Empty workspaces
+
+`empty_workspaces.py` checks that an empty workspace looks empty on both
+outputs. On each one it captures workspace A, clicks B on the bar, captures,
+clicks A and captures again. Everything below the bar must be black, and only
+the active workspace may be highlighted. It is untimed, stops after two minutes
+and is not part of the soak.
+
+It needs its own synthetic session with no applications, started with
+`--frame-history=full`, its component output kept, and a private core
+configuration that permits capture. Name the two outputs under test:
+
+```kdl
+schema 2
+session {
+    namespace-policy {
+        recipe "capture" profile="observer" developer-launch=#true {
+            capture-output "DP-2"
+            capture-output "HDMI-A-2"
+        }
+    }
+}
+```
+
+The installed profile has no such recipe, so the check fails there; do not add
+one. Each picture is reduced to a few colours inside the capture sandbox and is
+never saved. The expected colours are those of Lom's `minimal` theme at scale 1.
+The result describes the image Sophia composed, not what a monitor displays.

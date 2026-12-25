@@ -89,10 +89,10 @@ def find_session(state, child, manifest, binary_sha256):
     return None
 
 
-def control_socket(runtime, owner, binary):
-    """The admin socket this session listens on, proved by kernel credentials."""
+def control_socket(runtime, owner, binary, pattern="sophia-control-*/admin.9p"):
+    """The one socket this session listens on, proved by kernel credentials."""
     found = []
-    for path in runtime.glob("sophia-control-*/admin.9p"):
+    for path in runtime.glob(pattern):
         with socket.socket(socket.AF_UNIX) as probe:
             probe.settimeout(2)
             try:
@@ -103,7 +103,7 @@ def control_socket(runtime, owner, binary):
         with contextlib.suppress(OSError):
             if uid == os.getuid() and descends(pid, owner) and Path(f"/proc/{pid}/exe").samefile(binary):
                 found.append(path)
-    require(len(found) == 1, "no single admin socket belongs to this session")
+    require(len(found) == 1, f"no single {pattern} belongs to this session")
     return found[0]
 
 
