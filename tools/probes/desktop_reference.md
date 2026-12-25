@@ -39,6 +39,11 @@ reference login does not require switching the whole release back.
   both profile variants, core configuration, terminal reader, release path
   file and private Lom and Kleis configurations. This starts two providers,
   changes the terminal recipe and retires only the identified test peers.
+  For t081 it kills the menu and the bar three times each. The other one
+  must keep its process and grant, and no replacement may hold more panel
+  storage than the first process of its role. It then restarts Hagia and
+  checks that the components, windows and focus stay. Release rollback is a
+  separate check and is not covered here.
   Preserve the markers and component-results.json along with the PAM and
   cleanup reports. Check the original profile hash before use since the
   driver replaces the test copy during reload.

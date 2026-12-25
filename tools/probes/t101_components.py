@@ -175,13 +175,33 @@ def eventually(test, what):
 
 
 INITIAL = [('0', '1', '1'), ('1', '2', '2')]
-NEXT_MENU = ('1', '3', '3')
-NEXT_BAR = ('0', '4', '4')
+REPLACEMENTS = 3  # Of each component, menu first, with one epoch for each start.
+REPLACED = [(slot, str(epoch), str(epoch)) for epoch, slot in enumerate('10' * REPLACEMENTS, 3)]
+STORAGE = re.compile(r'sophia_live_shell_content schema=1 status=presented output=\d+ .*?'
+                     r'staging_bytes=(\d+) resident_bytes=(\d+) retiring_bytes=(\d+) backing_bytes=(\d+) '
+                     r'connection_epoch=(\d+) content_grant_epoch=\d+\b')
+WM_RESTARTED = r'sophia_live_wm schema=4 status=restarted adapter=\S+ epoch=(\d+) restarts=(\d+) preserved_layout=true'
+
+
+def check_storage(raw):
+    """No replacement may hold more than the first process of its role ever did."""
+    peaks = {}
+    for staging, resident, retiring, backing, epoch in STORAGE.findall(raw):
+        row = int(staging) + int(resident) + int(retiring), int(backing)
+        peaks[epoch] = tuple(map(max, peaks.get(epoch, row), row))
+    for slot, first, _ in INITIAL:
+        for epoch in [first] + [epoch for other, epoch, _ in REPLACED if other == slot]:
+            require(epoch in peaks, 'missing storage record')
+            require(all(new <= old for new, old in zip(peaks[epoch], peaks[first])),
+                    f'component storage grew in connection {epoch}')
+    return peaks
 
 
 def check_records(raw, expected, windows=()):
     rows = validate_grants(raw, expected)
-    lost = list(reversed(INITIAL))[:len(expected)-2]
+    # Each later start replaces the previous holder of its slot.
+    lost = [next(old for old in reversed(expected[:at]) if old[0] == key[0])
+            for at, key in enumerate(expected) if at >= 2]
     require(len(windows) == len(lost) and re.findall(RETIRED, raw) == lost,
             'retirement order or endpoint release')
     # Wire failure can race with process exit. Only the peer deliberately
@@ -335,7 +355,7 @@ def drive(root, log, pid, desk):
 
     opens.append(picker('2'))
     second = replace(1, first, 3)
-    check_records(current(), INITIAL + [NEXT_MENU], windows)
+    check_records(current(), INITIAL + REPLACED[:1], windows)
     chord('ret')
     marker('after', 'received', b)
     require('sophia_native_launcher schema=1 status=process_started ' not in current(),
@@ -349,22 +369,52 @@ def drive(root, log, pid, desk):
     chord('ret')
     marker('after', 'received', c)
 
+    def survives(menu):
+        opens.append(picker(menu))
+        chord('esc')
+        time.sleep(.35)
+        chord('ret')
+        marker('after', 'received', c)
+
     at = len(current())
-    final = replace(0, second, 4)
+    peers = replace(0, second, 4)
     bars(at, '4')
-    opens.append(picker('3'))
-    chord('esc')
-    time.sleep(.35)
+    survives('3')
+    for done in range(2, len(REPLACED), 2):
+        for slot, epoch, _ in REPLACED[done:done + 2]:
+            at = len(current())
+            peers = replace(int(slot), peers, int(epoch))
+            if slot == '0':
+                bars(at, epoch)
+            survives(REPLACED[done][1])
+
+    # Hagia alone restarts: both components, the windows and the focus stay.
+    restarts = re.findall(WM_RESTARTED, current())
+    at = chord('ctrl', 'alt', 'shift', 'r')
+    wait(r'sophia_live_wm schema=2 status=restart_requested reason=wm_restart_requested\b', at)
+    restarted = wait(WM_RESTARTED, at)
+    wait(r'sophia_live_wm_configuration schema=2 status=committed\b', at + restarted.end())
+    require(int(restarted[2]) == len(restarts) + 1, 'unexpected window manager restart count')
     chord('ret')
     marker('after', 'received', c)
+    for key, action, focused in (('left', 82, b), ('right', 81, c)):
+        at = chord('super', key)
+        wait(rf'sophia_live_wm schema=1 status=physical_action_committed action={action}\b', at)
+        wait(FOCUS, at)
+        chord('ret')
+        marker('after', 'received', focused)
+
     raw = current()
-    rows = check_records(raw, INITIAL + [NEXT_MENU, NEXT_BAR], windows)
-    require(checked_peers(pid, bins) == final, 'provider changed at end')
-    require(len(set(opens)) == 4 and raw.count('sophia_native_launcher schema=1 status=process_started ') == 1
+    rows = check_records(raw, INITIAL + REPLACED, windows)
+    require(checked_peers(pid, bins) == peers, 'provider changed at end')
+    require(len(re.findall(WM_RESTARTED, raw)) == len(restarts) + 1
+            and 'sophia_live_wm schema=4 status=degraded' not in raw, 'window manager did not settle')
+    require(len(set(opens)) == len(opens) and raw.count('sophia_native_launcher schema=1 status=process_started ') == 1
             and raw.count('sophia_live_desktop_profile schema=2 status=reload_applied ') == 1,
             'unexpected openings, launches or reloads')
-    return dict(release=release.name, providers=[first, second, final], grants=rows,
-                openings=opens, terminal=results, reload_generation=2, signal_offsets=windows)
+    return dict(release=release.name, providers=[first, second, peers], grants=rows,
+                openings=opens, terminal=results, reload_generation=2, signal_offsets=windows,
+                storage=check_storage(raw), window_manager_epoch=int(restarted[1]))
 
 
 def main():

@@ -1,4 +1,4 @@
-"""Simulate the session log, clients and two replacements without devices."""
+"""Simulate the session log, clients, replacements and restart without devices."""
 from pathlib import Path
 import sys
 import tempfile
@@ -11,6 +11,10 @@ import t101_components as t
 
 FOCUS = 'sophia_live_wm schema=1 status=focus_committed transaction=1 target=surface'
 RELOAD = 'sophia_live_desktop_profile schema=2 status=reload_applied generation=2 launch_generation=2'
+COMMIT = 'sophia_live_wm schema=1 status=physical_action_committed action='
+RESTART = ['sophia_live_wm schema=2 status=restart_requested reason=wm_restart_requested error=none',
+           'sophia_live_wm schema=4 status=restarted adapter=sophia_wm_fs_v1 epoch=2 restarts=1 preserved_layout=true',
+           'sophia_live_wm_configuration schema=2 status=committed catalog_generation=2']
 START = 'sophia_native_launcher schema=1 status=process_started transaction=1'
 
 
@@ -23,9 +27,10 @@ def grant(slot, epoch):
             f'connection_epoch={epoch} content_grant_epoch={epoch} revision={policy}')
 
 
-def show(output, epoch):
+def show(output, epoch, backing=819200):
     return (f'sophia_live_shell_content schema=1 status=presented output={output} '
             'candidate_generation=1 presentation_epoch=3 staging_bytes=0 '
+            f'resident_bytes={backing} retiring_bytes=0 backing_bytes={backing} '
             f'connection_epoch={epoch} content_grant_epoch={epoch}')
 
 
@@ -42,7 +47,7 @@ class TestComponents(unittest.TestCase):
         self.root = self.release / 'session'
         self.log = self.release / 'stdout'
         self.peers = [(30, 1), (40, 1)]
-        self.events = []
+        self.epochs, self.events = [1, 2], []
         t.prepare(self.root, self.release)
         self.write(grant(0, 1), grant(1, 2), show(1, 1), show(2, 1),
                    'sophia_shell_component_catalog schema=1 status=built generation=1 entries=1')
@@ -58,8 +63,17 @@ class TestComponents(unittest.TestCase):
             self.opening(3, 3),
             (('ret',), [START, FOCUS], 'after 52 ready'),
             (('ret',), [], 'after 52 received'),
-            self.opening(4, 3),
-            (('esc',), [], ''),
+        ]
+        # One opening after the first bar replacement and one after each later one.
+        for opening, epoch in enumerate((3, 5, 5, 7, 7), 4):
+            self.changes += [self.opening(opening, epoch), (('esc',), [], ''),
+                             (('ret',), [], 'after 52 received')]
+        self.changes += [
+            (('ctrl', 'alt', 'shift', 'r'), RESTART, ''),
+            (('ret',), [], 'after 52 received'),
+            (('super', 'left'), [COMMIT + '82', FOCUS], ''),
+            (('ret',), [], 'after 51 received'),
+            (('super', 'right'), [COMMIT + '81', FOCUS], ''),
             (('ret',), [], 'after 52 received'),
         ]
 
@@ -88,7 +102,9 @@ class TestComponents(unittest.TestCase):
         pass
 
     def replace(self, pid, _sig):
-        slot, old, fresh = {40: (1, 2, 3), 30: (0, 1, 4)}[pid]
+        slot = next(slot for slot, peer in enumerate(self.peers) if peer[0] == pid)
+        old, self.epochs[slot] = self.epochs[slot], max(self.epochs) + 1
+        fresh = self.epochs[slot]
         self.write(f'sophia_shell_component schema=1 status=process_failed slot={slot} '
                    f'connection_epoch={old} content_grant_epoch={old} cause=other',
                    f'sophia_shell_component schema=1 status=process_exited slot={slot} '
@@ -98,7 +114,7 @@ class TestComponents(unittest.TestCase):
                    grant(slot, fresh))
         self.peers[slot] = (pid + 1, 2)
         if slot == 0:
-            self.write(show(1, 4), show(2, 4))
+            self.write(show(1, fresh), show(2, fresh))
 
     def simulate(self):
         with (patch.object(t, 'CURRENT', self.release),
@@ -117,8 +133,10 @@ class TestComponents(unittest.TestCase):
         before = (self.root / 'desktop.kdl').read_text()
         self.assertEqual((self.root / 'desktop.kdl').stat().st_mode & 0o777, 0o600)
         result = self.simulate()
-        self.assertEqual(result['openings'], ['1', '2', '3', '4'])
-        self.assertEqual(len(result['terminal']), 7)
+        self.assertEqual(result['openings'], [str(n) for n in range(1, 9)])
+        self.assertEqual(len(result['terminal']), 14)
+        self.assertEqual(self.peers, [(33, 2), (43, 2)])
+        self.assertEqual((sorted(result['storage']), result['window_manager_epoch']), (list('12345678'), 2))
         self.assertFalse(self.changes)
         self.assertEqual(before.replace('"before"', '"after"'), (self.root / 'desktop.kdl').read_text())
         actual = self.log.read_text()
@@ -130,15 +148,15 @@ class TestComponents(unittest.TestCase):
                          ('content_grant_epoch=3', 'content_grant_epoch=2'),
                          ('device_minor=128', 'device_minor=127')]:
             with self.subTest(mutation=old), self.assertRaises(RuntimeError):
-                t.check_records(actual.replace(old, bad, 1), t.INITIAL + [t.NEXT_MENU, t.NEXT_BAR], result['signal_offsets'])
+                t.check_records(actual.replace(old, bad, 1), t.INITIAL + t.REPLACED, result['signal_offsets'])
         with self.assertRaisesRegex(RuntimeError, 'stale pixels'):
-            t.check_records(actual + show(1, 2), t.INITIAL + [t.NEXT_MENU, t.NEXT_BAR], result['signal_offsets'])
+            t.check_records(actual + show(1, 2), t.INITIAL + t.REPLACED, result['signal_offsets'])
 
     def test_failure_before_signal(self):
         result = self.simulate()
         with self.assertRaisesRegex(RuntimeError, 'unexpected component failure'):
-            t.check_records(self.log.read_text(), t.INITIAL + [t.NEXT_MENU, t.NEXT_BAR],
-                            [result['signal_offsets'][0] + 1, result['signal_offsets'][1]])
+            t.check_records(self.log.read_text(), t.INITIAL + t.REPLACED,
+                            [result['signal_offsets'][0] + 1, *result['signal_offsets'][1:]])
 
     def test_detached_child_requires_exact_tty4_wrapper_and_profile(self):
         bins = self.release / 'target/release'
@@ -171,6 +189,49 @@ class TestComponents(unittest.TestCase):
             (parent / 'stat').write_text((parent / 'stat').read_text().replace('1028', '1029'))
             with self.assertRaisesRegex(RuntimeError, 'VT'):
                 t.check_session(15, 123, self.root, executable, self.log)
+
+    def test_storage_growth_or_missing_record(self):
+        raw = ''.join(show(1, epoch) + '\n' for epoch in range(1, 9))
+        t.check_storage(raw + show(1, 1))
+        for bad in (show(2, 8, 819201), show(2, 3, 1228800),
+                    show(2, 8).replace('retiring_bytes=0', 'retiring_bytes=4')):
+            with self.subTest(bad), self.assertRaisesRegex(RuntimeError, 'storage grew'):
+                t.check_storage(raw + bad)
+        with self.assertRaisesRegex(RuntimeError, 'missing storage'):
+            t.check_storage(raw.replace('connection_epoch=7', 'connection_epoch=6'))
+
+    def test_replacement_that_grows_fails_the_run(self):
+        opening = next(row for row in reversed(self.changes) if row[0] == ('super', 'v'))
+        opening[1][-1] = show(1, 7, 1228800)
+        with self.assertRaisesRegex(RuntimeError, 'storage grew in connection 7'):
+            self.simulate()
+
+    def test_survivor_replaced_with_its_neighbour(self):
+        replace = self.replace
+
+        def both(pid, sig):
+            replace(pid, sig)
+            self.peers = [(peer[0] + 1, 3) for peer in self.peers]
+        self.replace = both
+        with self.assertRaisesRegex(RuntimeError, 'wrong replacement'):
+            self.simulate()
+
+    def test_window_manager_restart(self):
+        at = next(i for i, row in enumerate(self.changes) if row[0] == ('ctrl', 'alt', 'shift', 'r'))
+        degraded = 'sophia_live_wm schema=4 status=degraded adapter=x reason=restart_failed'
+        for lines, error in ((RESTART[1:], 'restart_requested'), (RESTART[:1], 'status=restarted'),
+                             (RESTART[:2], 'configuration'), (RESTART + RESTART[1:2], 'did not settle'),
+                             (RESTART + [degraded], 'did not settle')):
+            with self.subTest(error):
+                self.setUp()
+                self.changes[at] = (self.changes[at][0], lines, '')
+                with (patch.object(t.time, 'monotonic', side_effect=iter(range(10**6)).__next__),
+                      self.assertRaisesRegex((RuntimeError, TimeoutError), error)):
+                    self.simulate()
+        self.setUp()
+        self.changes[at + 1] = (('ret',), [], 'after 51 received')
+        with self.assertRaisesRegex(RuntimeError, 'wrong focused'):
+            self.simulate()
 
     def test_wrong_focused_client(self):
         self.changes[-1] = (('ret',), [], 'after 51 received')
