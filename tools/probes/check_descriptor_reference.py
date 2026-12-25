@@ -5,6 +5,7 @@ The release signature, WM schema and separate PAM runner report are checked
 outside this phase so another layout can fail independently.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -32,7 +33,9 @@ def lifecycle(text):
     def only(pattern):
         return one(re.finditer(pattern + r"(?=\s|$)", text), pattern)
 
-    wm = only("sophia_live_wm schema=4 status=ready")
+    wm = only("sophia_live_wm schema=4 status=ready adapter=sophia_wm_fs_v1 "
+              "socket=session_owned epoch=1 restarts=0")
+    require(text.count("sophia_live_wm schema=4 status=ready ") == 1, "WM restarted")
     service = only(broker + r"ready protected=true peer_pid=(\d+) revision=2 transport=9p")
     peer = r" protected=true peer_pid=(\d+) revision=8 connection_epoch="
     initial = only(shell + "ready" + peer + "1")
@@ -99,17 +102,45 @@ def identities(rows, facts, binaries):
 def delivery(rows, reads, facts):
     def event(name):
         return one((r for r in rows if r["event"] == name), name)
-    begin, click, observed, end = map(event, ("begin", "input", "observed", "end"))
+    begin, observed, end = map(event, ("begin", "observed", "end"))
+    shortcut, click = [r for r in rows if r["event"] == "input"]
+    require(shortcut["kind"] == "chord" and shortcut["keys"] == ["super", "p"], "wrong shortcut")
     require(click["kind"] == "click" and end["result"] == "pass", "failed switcher click")
     before, after = observed["before"], observed["after"]
     require(before["surface"] != after["surface"] == facts["surface"]
-            and before["client"] != after["client"] and after["output"] == facts["output"],
+            and before["client"] != after["client"] and after["output"] == str(facts["output"]),
             "wrong focus transition")
     require(all(click["target"][k] == after[k] for k in ("client", "surface")), "wrong target")
-    require(begin["uptime"] <= click["uptime"] <= observed["uptime"] <= end["uptime"], "driver order")
+    require(begin["uptime"] <= shortcut["uptime"] <= click["uptime"]
+            <= observed["uptime"] <= end["uptime"], "driver order")
     receipts = [name for stamp, name in re.findall(r"^t018 ([0-9.]+) (Left|Right|Third)$", reads, re.M)
                 if click["uptime"] <= float(stamp) <= end["uptime"]]
     require(receipts == [after["client"]], "missing or ambiguous post-click receipt")
+
+
+def stale_click(events):
+    rows = [e for e in events if e["step"] == "reference.stale-click"]
+    click = one((e for e in rows if e["event"] == "input"), "old switcher click")
+    stale = one((e for e in rows if e["event"] == "observed"), "stale focus")
+    require(click["kind"] == "click" and click["target"] is None
+            and stale["before"] == stale["after"], "stale click changed focus")
+
+
+def installed_profile(root, release_id):
+    release = Path("/opt/sophia-niltempus-desktop/releases") / release_id
+    argv = json.loads((root / "command.json").read_text())
+    profile = root / "desktop.kdl"
+    expected = [str(release / "tools/run_sophia_session.sh"), "--", "session", "run"]
+    require(argv[1:5] == expected, "unexpected session wrapper")
+    for flag, value in [("desktop-profile", profile), ("config", root / "core.kdl"),
+                        ("wm-process", release / "target/release/hagia"),
+                        ("shell-proof-restart-after-visible", 1)]:
+        require([v for v in argv if v.startswith("--" + flag + "=")] == [f"--{flag}={value}"], flag)
+    data = profile.read_bytes()
+    require(f'executable "{release}/target/release/narthex"' in data.decode(), "wrong shell path")
+    require(json.loads((root / "result.json").read_text()) ==
+            dict(name="reference", failures=0, exit_status=0), "reference wrapper failed")
+    return hashlib.sha256(data).hexdigest()
 
 
 def main():
@@ -117,17 +148,19 @@ def main():
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
-    root = args.reference
+    root = args.reference.resolve(strict=True)
     log = one(root.glob("state/sophia/*-session/untrusted-session-output.log"), "console")
     facts = lifecycle(log.read_text(errors="replace"))
     events = [json.loads(line) for line in (root / "driver.jsonl").read_text().splitlines()]
     require(not any(e.get("result") == "fail" for e in events), "failed driver step")
     candidate = json.loads(args.candidate.read_text())
+    profile = installed_profile(root, candidate["release"])
+    stale_click(events)
     identities([e for e in events if e["step"] == "reference.identities" and e["event"] == "identity"],
                facts, candidate["binaries"])
     delivery([e for e in events if e["step"] == "reference.reopened-click"],
              (root / "reads").read_text(), facts)
-    print(json.dumps(dict(reference=facts, release=candidate["release"])))
+    print(json.dumps(dict(reference=facts, release=candidate["release"], profile=profile)))
 
 
 if __name__ == "__main__":

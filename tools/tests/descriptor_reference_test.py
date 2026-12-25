@@ -1,12 +1,14 @@
 """Device-free controls for descriptor acceptance, with synthetic observations."""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "probes"))
-from check_descriptor_reference import delivery, identities, lifecycle
+from check_descriptor_reference import delivery, identities, installed_profile, lifecycle, stale_click
 
-LOG = """sophia_live_wm schema=4 status=ready
+LOG = """sophia_live_wm schema=4 status=ready adapter=sophia_wm_fs_v1 socket=session_owned epoch=1 restarts=0
 sophia_live_metadata_broker schema=1 status=ready protected=true peer_pid=17 revision=2 transport=9p
 sophia_live_metadata_broker schema=1 status=descriptor_committed surface=33 content=redacted
 sophia_live_metadata_broker schema=1 status=descriptor_committed surface=88 content=redacted
@@ -63,10 +65,39 @@ class DescriptorReference(unittest.TestCase):
             with self.assertRaises(ValueError):
                 identities([rows[0] | change] + rows[1:], facts, programs)
 
+    def test_stale_click_keeps_focus(self):
+        left = dict(client="Left", surface=33)
+        row = dict(step="reference.stale-click", event="observed", before=left, after=left)
+        click = dict(step=row["step"], event="input", kind="click", target=None)
+        stale_click([click, row])
+        with self.assertRaises(ValueError):
+            stale_click([row])
+        with self.assertRaises(ValueError):
+            stale_click([click, row | dict(after=dict(client="Right", surface=88))])
+
+    def test_session_must_select_the_same_installation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            release = "/opt/sophia-niltempus-desktop/releases/test"
+            command = ["/usr/bin/bash", release + "/tools/run_sophia_session.sh", "--", "session", "run",
+                       f"--desktop-profile={root}/desktop.kdl", f"--config={root}/core.kdl",
+                       "--wm-process=" + release + "/target/release/hagia", "--shell-proof-restart-after-visible=1"]
+            (root / "command.json").write_text(json.dumps(command))
+            (root / "desktop.kdl").write_text(f'executable "{release}/target/release/narthex"')
+            (root / "result.json").write_text(json.dumps(dict(name="reference", failures=0, exit_status=0)))
+            self.assertEqual(len(installed_profile(root, "test")), 64)
+            with self.assertRaises(ValueError):
+                installed_profile(root, "other")
+            (root / "desktop.kdl").write_text('executable "/tmp/narthex"')
+            with self.assertRaises(ValueError):
+                installed_profile(root, "test")
+
     def test_actual_delivery(self):
-        left = dict(client="Left", surface=33, output=1)
-        right = dict(client="Right", surface=88, output=1)
-        events = [dict(event="begin", uptime=1), dict(event="input", uptime=2, kind="click", target=right),
+        left = dict(client="Left", surface=33, output="1")
+        right = dict(client="Right", surface=88, output="1")
+        events = [dict(event="begin", uptime=1),
+                  dict(event="input", uptime=1.5, kind="chord", keys=["super", "p"]),
+                  dict(event="input", uptime=2, kind="click", target=right),
                   dict(event="observed", uptime=3, before=left, after=right),
                   dict(event="end", uptime=4, result="pass")]
         delivery(events, "t018 2.9 Right", lifecycle(LOG))
