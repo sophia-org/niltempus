@@ -18,6 +18,8 @@ STRIP = 24  # Hagia's tabStripHeight
 FOCUSED, SELECTED, HIDDEN = "305c8c", "414146", "1e1e22"
 CLIENTS = ("Left", "Right", "Third")  # in the order they open
 FILLS = ("cd0000", "00cd00", "0000ee")  # what t018_draw.sh leaves in each
+# t429: the guest profile t429_row3.kdl, as x, y, width, height by output
+ROW3 = {"1": (0, 0, 2560, 1440), "2": (2560, 0, 1920, 1080), "3": (4480, 0, 1280, 720)}
 
 
 # Guest rehearsal of the lock run: no provider, no person, a throwaway account
@@ -788,10 +790,72 @@ class Matrix:
         self.floating("2", members, "output2")
         self.restart(members, "output2")
 
+    def row3(self):
+        """t429: three outputs in a row. Hagia has only the two "next" output
+        commands, so only the forward cycle is tested."""
+        self.ready()
+
+        def on(client):
+            return self.scene()[1][self.surfaces[client]]["output"]
+
+        def refocus(output):  # by a click, so arranging does not depend on focus-output-next
+            client = next(c for c in CLIENTS if on(c) == output)
+            self.click(*[a + b for a, b in zip(self.rect(client)[:2], (40, 60))], False)
+
+        with self.step("row3.ready"):
+            found = {i: tuple(o["geometry"][k] for k in ("x", "y", "width", "height"))
+                     for i, o in self.scene()[0].items()}
+            self.log("observed", outputs=found)
+            check(found == ROW3, f"outputs are {found}")
+            placed = {c: on(c) for c in CLIENTS}
+            check(len(self.surfaces) == 3 and "1" in placed.values() and set(placed.values()) <= {"1", None},
+                  f"terminals are on {placed}")
+        with self.step("row3.focus-cycle"):
+            # Only a terminal that takes Enter shows where focus is, so each output gets one first.
+            self.action("super", "m")
+            self.action("super", "m")
+            refocus("1")
+            self.action("super", "m")
+            refocus("1")
+            placed = {c: on(c) for c in CLIENTS}
+            self.log("arranged", outputs=placed)
+            check(set(placed.values()) == set(ROW3), f"arranging left the terminals on {placed}")
+            start, order = self.who()["output"], []
+            for _ in range(3):
+                self.action("super", "o")
+                order.append(self.who()["output"])
+            self.log("observed", start=start, order=order)
+            check(start == "1" and order[2] == start and set(order) == set(ROW3), f"focus went from {start} to {order}")
+        with self.step("row3.move-through"):
+            client = self.who()
+            check(client["output"] == "1", f"{client} is not on the first output")
+            for want in ("2", "3"):
+                self.action("super", "m")
+                self.log("observed", client=client["client"], output=on(client["client"]))
+                check(on(client["client"]) == want, f"the window is on {on(client['client'])}, not {want}")
+                check(self.who()["client"] == client["client"], "focus did not follow the window")
+        with self.step("row3.pointer-edges"):
+            self.t.point(ROW3["2"][0] - 100, 300)
+            time.sleep(0.3)  # the way there crosses edges too; those records must not count
+            start = self.t.mark()
+
+            def crossings():
+                with self.t.changed:
+                    return [list(m.groups()) for line in self.t.lines[start:] if (m := re.search(
+                        r"sophia_live_session_pointer .*status=output_transition from_slot=(\d+) to_slot=(\d+)", line))]
+            for count in (1, 2):  # right in small steps until the next edge is crossed
+                for _ in range(30):
+                    if len(crossings()) >= count:
+                        break
+                    self.t.move(100, 0)
+                    time.sleep(0.1)
+            self.log("observed", crossings=crossings())
+            check(crossings() == [["0", "1"], ["1", "2"]], f"the pointer crossed {crossings()}")
+
     def session(self, name):
         """Run one named session, then log out whatever happened."""
         with contextlib.suppress(Stopped):
-            {"reference": self.reference, "pressure": self.pressure, "pressure-small": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75), "lock": self.lock}.get(name, lambda: self.layout(name))()
+            {"reference": self.reference, "pressure": self.pressure, "pressure-small": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75), "lock": self.lock, "row3": self.row3}.get(name, lambda: self.layout(name))()
         self.logout()
         return self.summary()
 

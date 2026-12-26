@@ -21,7 +21,7 @@ import desktop_target
 import tab_matrix
 
 LAYOUTS = ("frame-tree", "notion", "i3", "split-tree")
-SESSIONS = ("reference", *LAYOUTS, "workload", "pressure", "pressure-shown", "pressure-small", "lock")
+SESSIONS = ("reference", *LAYOUTS, "workload", "pressure", "pressure-shown", "pressure-small", "lock", "row3")
 KLEIS_CONFIG = Path.home() / ".config" / "kleis" / "config.kdl"
 START = Path(__file__).resolve().parents[1] / "fixtures" / "t018_start.sh"
 LIMIT = 420  # seconds for one session; the wrapper's watchdog follows it
