@@ -114,6 +114,9 @@ def image(work, kernel, release, shares, command):
     for link in ("bin", "sbin", "lib", "lib64"):
         (root / "links" / link).write_text(os.readlink(f"/{link}"))
     shutil.copytree("/etc/fonts", root / "etc" / "fonts", symlinks=True)
+    # Without the host's cache an Xft client scans every font over 9p before
+    # it maps a window, which takes longer than the drivers wait.
+    shutil.copytree("/var/cache/fontconfig", root / "var" / "cache" / "fontconfig")
     shutil.copy("/etc/ld.so.cache", root / "etc")
     (root / "etc" / "udev" / "rules.d").mkdir(parents=True)
     for name in ("hwdb.bin", "udev.conf"):
