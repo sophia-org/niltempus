@@ -791,8 +791,8 @@ class Matrix:
         self.restart(members, "output2")
 
     def row3(self):
-        """t429: three outputs in a row. Hagia has only the two "next" output
-        commands, so only the forward cycle is tested."""
+        """t429: three outputs in a row. Hagia has only the "next"
+        and "prev" output commands, so both cycles are tested but no direction."""
         self.ready()
 
         def on(client):
@@ -834,6 +834,18 @@ class Matrix:
                 self.log("observed", client=client["client"], output=on(client["client"]))
                 check(on(client["client"]) == want, f"the window is on {on(client['client'])}, not {want}")
                 check(self.who()["client"] == client["client"], "focus did not follow the window")
+        with self.step("row3.backward"):
+            for want in ("2", "1"):
+                self.action("super", "b")
+                self.log("observed", client=client["client"], output=on(client["client"]))
+                check(on(client["client"]) == want, f"the window is on {on(client['client'])}, not {want}")
+                check(self.who()["client"] == client["client"], "focus did not follow the window back")
+            order = []
+            for _ in range(3):
+                self.action("super", "i")
+                order.append(self.who()["output"])
+            self.log("observed", order=order)
+            check(order == ["3", "2", "1"], f"focus went backward through {order}")
         with self.step("row3.pointer-edges"):
             self.t.point(ROW3["2"][0] - 100, 300)
             time.sleep(0.3)  # the way there crosses edges too; those records must not count
