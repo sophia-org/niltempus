@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import time
 
 STRIP = 24  # Hagia's tabStripHeight
@@ -713,8 +714,15 @@ class Matrix:
                 found = self.t.run(["pgrep", "-u", str(os.getuid()), "-x", "kleis"]).split()
                 check(len(found) == 1, f"expected one provider, found {found}")
                 os.kill(int(found[0]), 9)
-                self.t.wait("sophia_live_lock_provider .*status=exited", start, 10)
-                self.t.wait("sophia_live_lock_provider .*status=started", start, 30)
+                # Session prints no record for a restart, and the same records
+                # follow an ordinary unlock, so only a new process proves it.
+                again, deadline = found, time.monotonic() + 30
+                while again == found and time.monotonic() < deadline:
+                    time.sleep(0.5)
+                    again = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "kleis"],
+                                           capture_output=True, text=True).stdout.split() or found
+                self.log("provider", killed=found[0], now=again)
+                check(again != found and len(again) == 1, f"no new provider after the kill: {again}")
                 self.t.wait("sophia_live_lock_provider .*status=connected", start, 30)
         with self.step("lock.vt-round-trip", always=True):
             start, active = self.t.mark(), Path("/sys/class/tty/tty0/active")
@@ -734,9 +742,14 @@ class Matrix:
             else:
                 start = self.t.mark()
                 self.ask("PULL THE BIG MONITOR'S DISPLAYPORT CABLE, AND WAIT")
-                self.t.wait(LOCK + ".*status=covered .*outputs=1 ", start, 180)
-                self.ask("PUT THE CABLE BACK, AND WAIT")
-                self.t.wait(LOCK + ".*status=covered .*outputs=2 ", self.t.mark(), 180)
+                # The profile is strict: with a named monitor gone Session holds
+                # no output at all and waits. The cable goes back either way.
+                try:
+                    self.t.wait("sophia_live_output_resolution .*status=waiting", start, 180)
+                finally:
+                    back = self.t.mark()
+                    self.ask("PUT THE CABLE BACK, AND WAIT")
+                    self.t.wait(LOCK + ".*status=covered .*outputs=2 ", back, 180)
         with self.step("lock.right-password", always=True):
             start = self.t.mark()
             self.ask("TYPE YOUR PASSWORD, THEN ENTER")
