@@ -6,6 +6,7 @@ failed step is logged and ends that session's remaining checks.
 """
 
 import contextlib
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,14 @@ STRIP = 24  # Hagia's tabStripHeight
 FOCUSED, SELECTED, HIDDEN = "305c8c", "414146", "1e1e22"
 CLIENTS = ("Left", "Right", "Third")  # in the order they open
 FILLS = ("cd0000", "00cd00", "0000ee")  # what t018_draw.sh leaves in each
+
+
+# Guest rehearsal of the lock run: no provider, no person, a throwaway account
+# that no password unlocks. The driver then types into the lock itself, which
+# it must never do on a real machine.
+REHEARSAL = os.environ.get("T297_REHEARSAL") == "1"
+VT_ACTIVATE, AWAY = 0x5606, 8
+LOCK = "sophia_live_session_lock "
 
 
 class Failed(AssertionError):
@@ -66,10 +75,10 @@ class Matrix:
         self.out.write(json.dumps(dict(uptime=uptime, step=self.name, event=event, **fields)) + "\n")
 
     @contextlib.contextmanager
-    def step(self, name):
+    def step(self, name, always=False):
         """One logged step. After a failure the scene is unknown, so later ones are not run."""
         self.name = name
-        if self.failures and name != "logout":
+        if self.failures and name != "logout" and not always:
             self.log("end", result="not-run")
             raise Stopped
         self.log("begin")
@@ -653,6 +662,97 @@ class Matrix:
                     turn += 1
                 self.log("turns", count=turn)
 
+    # The lock acceptance (t297)
+
+    def ask(self, text):
+        """Tell the person at the machine what to do. Follow it with tail -f."""
+        self.log("ask", text=text)
+        with (self.directory / "PROMPT").open("a") as out:
+            out.write(time.strftime("%H:%M:%S ") + text + "\n")
+
+    def attempt(self, secret, start, patience):
+        """One password attempt: typed by the person, or by a rehearsal."""
+        if REHEARSAL:
+            for key in secret:
+                self.keys(key)
+            self.keys("ret")
+        _, at = self.t.wait(LOCK + ".*status=checking ", start, patience)
+        return at
+
+    def lock(self):
+        """Lock on both outputs, then every case t297 names. Each case runs
+        whatever the one before it did, because a person is standing there."""
+        self.ready()
+        self.keys, locked = self.t.chord, [False]
+
+        def refuse(*names):  # nothing may reach the password field by accident
+            if locked[0]:
+                raise Failed(f"refused to send {names} while locked")
+            self.keys(*names)
+        self.t.chord = refuse
+        begin = self.t.mark()
+        with self.step("lock.engage"):
+            self.keys("super", "esc")
+            locked[0] = True
+            self.t.wait(LOCK + ".*status=locking source=shortcut", begin, 10)
+            self.t.wait(LOCK + ".*status=locked ", begin, 10)
+            cover, _ = self.t.wait(LOCK + ".*status=covered .*outputs=2 heads=2", begin, 20)
+            self.log("covered", record=cover.string.split(LOCK, 1)[1])
+            if not REHEARSAL:
+                self.t.wait("sophia_live_lock_provider .*status=connected", 0, 30)
+        with self.step("lock.wrong-password", always=True):
+            start = self.t.mark()
+            self.ask("TYPE A WRONG PASSWORD, THEN ENTER")
+            at = self.attempt("x", start, 180)
+            self.t.wait(LOCK + ".*status=failed .*verdict=Rejected", at, 30)
+        with self.step("lock.provider-kill", always=True):
+            if REHEARSAL:
+                self.log("skipped", reason="a rehearsal has no provider")
+            else:
+                start = self.t.mark()
+                found = self.t.run(["pgrep", "-u", str(os.getuid()), "-x", "kleis"]).split()
+                check(len(found) == 1, f"expected one provider, found {found}")
+                os.kill(int(found[0]), 9)
+                self.t.wait("sophia_live_lock_provider .*status=exited", start, 10)
+                self.t.wait("sophia_live_lock_provider .*status=started", start, 30)
+                self.t.wait("sophia_live_lock_provider .*status=connected", start, 30)
+        with self.step("lock.vt-round-trip", always=True):
+            start, active = self.t.mark(), Path("/sys/class/tty/tty0/active")
+            self.keys("ctrl", "alt", f"f{AWAY}")  # the chord that left Ctrl and Alt held in November
+            self.t.wait("sophia_live_session_vt .*status=queued", start, 10)
+            self.t.wait("sophia_live_seat .*status=suspended", start, 15)
+            check(active.read_text().strip() == f"tty{AWAY}", f"{active.read_text().strip()} is in front")
+            time.sleep(3)
+            # Back by the terminal's own request: no key is sent on the other VT.
+            with open(f"/dev/{self.t.vt}", "rb") as terminal:
+                fcntl.ioctl(terminal, VT_ACTIVATE, int(self.t.vt[3:]))
+            self.t.wait("sophia_live_seat .*status=active", start, 20)
+            check(active.read_text().strip() == self.t.vt, f"{active.read_text().strip()} is in front")
+        with self.step("lock.hotplug", always=True):
+            if REHEARSAL:
+                self.log("skipped", reason="a rehearsal has nobody to pull a cable")
+            else:
+                start = self.t.mark()
+                self.ask("PULL THE BIG MONITOR'S DISPLAYPORT CABLE, AND WAIT")
+                self.t.wait(LOCK + ".*status=covered .*outputs=1 ", start, 180)
+                self.ask("PUT THE CABLE BACK, AND WAIT")
+                self.t.wait(LOCK + ".*status=covered .*outputs=2 ", self.t.mark(), 180)
+        with self.step("lock.right-password", always=True):
+            start = self.t.mark()
+            self.ask("TYPE YOUR PASSWORD, THEN ENTER")
+            at = self.attempt("y", start, 180)  # reaching "checking" is what failed in November
+            if REHEARSAL:
+                self.t.wait(LOCK + ".*status=failed .*verdict=Rejected", at, 30)
+                self.log("rehearsal", note="no password unlocks the guest account")
+            else:
+                self.t.wait(LOCK + ".*status=unlocked ", at, 30)
+                locked[0] = False
+        with self.step("lock.desktop-back", always=True):
+            check(REHEARSAL or self.t.count(LOCK + ".*status=unlocked ") > 0, "the session never unlocked")
+            if not locked[0]:
+                self.who()  # a terminal still takes Enter
+        self.ask("DONE. NOTHING MORE TO DO.")
+
     def layout(self, name):
         i3 = name in ("i3", "split-tree")
         members = sorted(CLIENTS)
@@ -678,7 +778,7 @@ class Matrix:
     def session(self, name):
         """Run one named session, then log out whatever happened."""
         with contextlib.suppress(Stopped):
-            {"reference": self.reference, "pressure": self.pressure, "pressure-small": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75)}.get(name, lambda: self.layout(name))()
+            {"reference": self.reference, "pressure": self.pressure, "pressure-small": self.pressure, "pressure-shown": lambda: self.pressure(False), "workload": lambda: self.workload(75), "lock": self.lock}.get(name, lambda: self.layout(name))()
         self.logout()
         return self.summary()
 

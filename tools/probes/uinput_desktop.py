@@ -21,6 +21,7 @@ KEYS = {
     "1": 2, "2": 3, "3": 4,
     "esc": 1, "tab": 15, "ret": 28, "ctrl": 29, "shift": 42, "alt": 56,
     "up": 103, "left": 105, "right": 106, "down": 108, "delete": 111, "super": 125,
+    "f8": 66,  # the lock run leaves for tty8, which has no login prompt
 }
 BUTTONS = {"left": 0x110, "right": 0x111}
 

@@ -20,6 +20,7 @@ shortcut {
   profile "t018-native"
   // The native workflow (verified by the existing native gate).
   bind "Ctrl+Alt+Delete" "session:logout"
+  // @LOCK_BIND@
   bind "Super+p" "session:window-switcher"
   bind "Super+j" "policy:focus-window-below"
   // Layout selection.
@@ -70,6 +71,7 @@ session {
   // The driver reads geometry, captures pixels and logs out over 9P.
   control "host-admin"
   inspection "host-admin"
+  // @LOCK_PROVIDER@
   shell-component "metadata" "descriptor" {
     executable "@NARTHEX@"
     transport "9p2000.L"

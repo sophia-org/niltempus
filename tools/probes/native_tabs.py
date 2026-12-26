@@ -21,7 +21,8 @@ import desktop_target
 import tab_matrix
 
 LAYOUTS = ("frame-tree", "notion", "i3", "split-tree")
-SESSIONS = ("reference", *LAYOUTS, "workload", "pressure", "pressure-shown", "pressure-small")
+SESSIONS = ("reference", *LAYOUTS, "workload", "pressure", "pressure-shown", "pressure-small", "lock")
+KLEIS_CONFIG = Path.home() / ".config" / "kleis" / "config.kdl"
 START = Path(__file__).resolve().parents[1] / "fixtures" / "t018_start.sh"
 LIMIT = 420  # seconds for one session; the wrapper's watchdog follows it
 
@@ -35,7 +36,13 @@ def core(outputs):
 
 def render(text, name, narthex, reads):
     layout = name if name in LAYOUTS else "frame-tree"
-    for old, new in (('layout "scroller"', f'layout "{layout}"'),
+    # Only the lock session can lock. A rehearsal has no provider: Engine's fill covers.
+    bind = 'bind "Super+Escape" "session:lock"' if name == "lock" else ""
+    provider = ""
+    if name == "lock" and not tab_matrix.REHEARSAL:
+        provider = (f'lock-provider {{ executable "{narthex.parent / "kleis"}"; '
+                    f'config "{KLEIS_CONFIG}"; gpu "direct"; }}')
+    for old, new in (("// @LOCK_BIND@", bind), ("// @LOCK_PROVIDER@", provider), ('layout "scroller"', f'layout "{layout}"'),
                      ('layout-cycle "scroller" "frame-tree" "notion" "i3"', f'layout-cycle "{layout}"'),
                      ("@NARTHEX@", str(narthex)), ("@START@", str(START)), ("@READS@", str(reads))):
         if old not in text:
@@ -130,7 +137,8 @@ def main(argv):
     text, vt = profile.read_text(), Path(os.ttyname(0)).name
     good = True
     for name in names:
-        good &= session(name, release, confined, text, run, argv[4:6], vt)
+        # The lock run waits for a person three times.
+        good &= session(name, release, confined, text, run, argv[4:6], vt, 900 if name == "lock" else LIMIT)
         time.sleep(2)
     return 0 if good else 1
 
