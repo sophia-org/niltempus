@@ -38,7 +38,7 @@ mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
 for module in $(cat /modules/order); do insmod /modules/$module; done
 mount -t tmpfs -o mode=755 root /new
 {mounts}
-cp /second /new/second; cp /command /new/command; cp -a /etc /new/etc
+cp /second /new/second; cp /command /new/command; cp -a /etc /new/etc; cp -a /var /new/var
 for link in bin sbin lib lib64; do ln -s "$(cat /links/$link)" /new/$link; done
 mkdir -p /new/proc /new/sys /new/dev /new/run /new/tmp /new/root
 mount --move /proc /new/proc; mount --move /sys /new/sys; mount --move /dev /new/dev
