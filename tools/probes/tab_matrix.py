@@ -7,6 +7,7 @@ failed step is logged and ends that session's remaining checks.
 
 import contextlib
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -72,6 +73,12 @@ class Matrix:
             self.log("end", result="not-run")
             raise Stopped
         self.log("begin")
+        # Control run: T018_SKIP_INPUT names one step whose keys are not sent.
+        # A driver that still passes that step is checking nothing.
+        chord = self.t.chord
+        if os.environ.get("T018_SKIP_INPUT") == name:
+            self.log("control", skipped="keys")
+            self.t.chord = lambda *_: None
         try:
             yield
         except (Failed, OSError, RuntimeError, ValueError, StopIteration) as error:
@@ -79,6 +86,8 @@ class Matrix:
             self.log("end", result="fail", reason=f"{type(error).__name__}: {error}"[:400])
         else:
             self.log("end", result="pass")
+        finally:
+            self.t.chord = chord
 
     # Observation
 
