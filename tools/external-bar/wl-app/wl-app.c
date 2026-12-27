@@ -207,14 +207,20 @@ static void feedback_sync_output(void *d, struct wp_presentation_feedback *f,
     (void)d; (void)f;
     if (o != selected_output->object) die("feedback belongs to another output");
 }
+/* What the compositor claims for every counted presentation, and for any. */
+static uint32_t flags_all = ~0u, flags_any;
+
 static void feedback_presented(void *data, struct wp_presentation_feedback *f,
                                uint32_t sec_hi, uint32_t sec_lo, uint32_t nsec,
                                uint32_t refresh, uint32_t s_hi, uint32_t s_lo,
                                uint32_t flags) {
-    (void)refresh; (void)s_hi; (void)s_lo; (void)flags;
-    if (data)
+    (void)refresh; (void)s_hi; (void)s_lo;
+    if (data) {
         *(int64_t *)data = (int64_t)(((((uint64_t)sec_hi << 32) | sec_lo) *
                                       1000000000ull) + nsec);
+        flags_all &= flags;
+        flags_any |= flags;
+    }
     wp_presentation_feedback_destroy(f);
 }
 static void feedback_discarded(void *data, struct wp_presentation_feedback *f) {
@@ -420,6 +426,9 @@ int main(int argc, char **argv) {
     }
     journal_footer_rusage(journal);
     fprintf(journal, "# pid %ld\n", (long)getpid());
+    /* 1 vsync, 2 hardware clock, 4 hardware completion, 8 zero copy */
+    fprintf(journal, "# presentation_flags all=0x%x any=0x%x\n",
+            flags_any ? flags_all : 0u, flags_any);
     fprintf(journal, "# mode %s\n",
             opt_workload == WL_IDLE   ? "idle_hold"
             : opt_workload == WL_OVER ? "absolute_timer"
