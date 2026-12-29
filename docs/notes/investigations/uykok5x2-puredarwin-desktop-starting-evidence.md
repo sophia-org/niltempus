@@ -265,3 +265,18 @@ and 2/3. The Mini keeps the original failure under
 corrected captures under `workspaces/visible/`. The headless logs record
 the binary hashes. These checks cover virtual USB input and synthetic
 windows. Bemenu, Lom, login and lock remain separate.
+
+## Rejected layout in the guest
+
+On December 29, 2026, the [rejection check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#reject-a-layout)
+with Sophia `15cc49b7f` and Hagia `a6c895e` matched six frames on each
+ARM64 image. After the refused move, green kept focus at x = 324 and
+red remained offscreen at x = 640. Repeating the key moved red to
+x = 324 and focused it in the same epoch. Restart preserved that
+frame. Clicking the left column then focused green. Both launches
+encountered the sandbox denial and retired cleanly.
+
+The older host and minimal guest controls also passed. The probe now
+uses Cargo's artifact directories because Rust 1.101 placed dependency
+archives outside `debug/deps`. Its expected refusal of an ordinary WM
+launch is separate from the protected private session above.

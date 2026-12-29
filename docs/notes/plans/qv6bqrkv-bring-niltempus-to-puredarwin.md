@@ -40,8 +40,8 @@ The launcher builds a private copy of Hagia, substitutes `/wm` for
 `/hagia` in a temporary guest profile and calls Sophia's runner. It leaves
 the installed desktop, pins and original disk alone. The two-window check
 ends after focus, recovery and shutdown. Use the [workspace check](#switch-workspaces)
-for the three-workspace run. Invalid projections and the other desktop
-roles remain follow-ups.
+for the three-workspace run. Use the [rejection check](#reject-a-layout) for
+an invalid projection. Other desktop roles remain follow-ups.
 
 ### Repeat on the full ARM64 image
 
@@ -102,6 +102,19 @@ The check compares twelve complete frames and all three workspace
 indicators on every step. It ends by moving left twice and clicking
 the green column. Add `--minimal` to the Mini launcher to repeat the
 check on the smaller disk.
+
+### Reject a layout
+
+```sh
+~/.local/state/sophia-mini/puredarwin/session/start --rejection-check
+python3 -B tools/puredarwin/session.py --rejection-check --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+Only this run builds `rejection_peer.nim` as the WM. The peer uses
+Hagia's policy loop and the same SDK. On the first Super+l it submits
+one placement for a state generation that does not exist. Both ends
+must see `RejectedInvalid`. Green must keep focus until the second
+Super+l succeeds. Restart the WM with red focused and click green.
 
 ### Portable Session prerequisite
 
