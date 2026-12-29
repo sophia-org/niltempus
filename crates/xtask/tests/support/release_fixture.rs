@@ -193,7 +193,7 @@ pub fn assembly(root: &Path) -> Assembly {
             preflight: bins.join("active-session-preflight"),
             factotum: bins.join("sophia-factotum"),
             pam_helper: bins.join("sophia-factotum-pam"),
-            draw_raster: bins.join("sophia-draw-raster"),
+            draw_raster: Some(bins.join("sophia-draw-raster")),
         },
         pair: wm_pair(&root.join("wm-pair")),
         out: root.join("release"),

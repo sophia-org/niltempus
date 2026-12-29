@@ -73,7 +73,6 @@
         cargoArtifacts = craneLib.buildDepsOnly xtaskArgs;
       });
 
-      sophiaPackage = sophia.packages.${system}.sophia;
       hagiaPackage = hagia.packages.${system}.default;
       narthexPackage = narthex.packages.${system}.default;
       provlitaPackage = import ./nix/provlita.nix {
@@ -89,10 +88,23 @@
       # which the manifest records: one name is always one release, and any
       # change, even a new commit of the same tree, names a new one. The
       # profile names the components by their installed paths under it.
-      desktopFor = withDock: let
+      desktopFor = { withDock ? false, drawHost ? null, panel ? null }: let
+      qualified = panel != null;
+      host = if qualified then panel.host else if drawHost != null then drawHost else sophia;
+      bar = if qualified then panel.lom else lom;
+      sophiaPackage = if qualified then panel.package else host.packages.${system}.sophia;
+      # Only the paired variant enables the lean frame transaction at login.
+      repo = if !qualified then self else pkgs.runCommand "panel-launcher" {} ''
+        cp -r ${self} "$out"
+        chmod -R u+w "$out/tools/installed"
+        substituteInPlace "$out/tools/installed/sophia-niltempus-desktop-session" \
+          --replace-fail '"--wm-transport=9p2000.L" "$@"' \
+          '"--wm-transport=9p2000.L" --experimental-native-frame-transaction --experimental-native-frame-terminal-only --experimental-native-frame-lean "$@"'
+      '';
+      variant = if qualified then "panel-${panel.identity}" else if drawHost != null then "draw" else "";
       releaseId = "niltempus-" + builtins.substring 0 20 (builtins.hashString "sha256"
         (lib.concatMapStringsSep "\n" (input: "${input.narHash} ${revision input}")
-          ([ self sophia hagia narthex lom bemenu kleis ] ++ lib.optional withDock provlita)));
+          ([ self host hagia narthex bar bemenu kleis ] ++ lib.optional withDock provlita) + variant));
       installed = "/opt/sophia-niltempus-desktop/releases/${releaseId}/target/release";
       profileTemplate = if withDock then pkgs.writeText "desktop-dock.kdl"
         (builtins.replaceStrings [ "    application-catalog \"installed\"" ] [ ''
@@ -117,7 +129,7 @@
         dockConfig = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop/provlita.kdl";
       });
       components = {
-        lom = "${lom.packages.${system}.default}/bin/lom";
+        lom = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
         bemenu-sophia = "${bemenu.packages.${system}.bemenu-sophia}/bin/bemenu-sophia";
         kleis = "${kleis.packages.${system}.default}/bin/kleis";
       } // lib.optionalAttrs withDock { provlita = "${provlitaPackage}/bin/provlita"; };
@@ -135,6 +147,7 @@
         nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.git ];
         passthru = { inherit releaseId; };
       } ''
+        ${lib.optionalString qualified panel.check}
         # The launcher checks Hagia's WM environment contract at every login;
         # check the packaged Hagia against the same line now.
         hagia=${hagiaPackage}/bin/hagia
@@ -166,21 +179,26 @@
         test "$(grep '^sophia_session_profile_preflight ' check/preflight.log)" \
           = "sophia_session_profile_preflight schema=1 status=accepted policy=validated"
 
+        draw=${sophiaPackage}/bin/sophia-draw-raster
+        ${lib.optionalString (drawHost == null) ''
+          if [[ ! -e "$draw" && ! -L "$draw" ]]; then draw=none; fi
+        ''}
         built=$(date -u -d @${toString self.lastModified} +%Y-%m-%dT%H:%M:%SZ)
         ${xtask}/bin/xtask assemble-nix \
           --out=$out --built-at-utc=$built --release-id=${releaseId} \
-          --repo=${self} --integration-commit=${revision self} \
-          --sophia-tree=${sophia} --sophia-rev=${revision sophia} \
+          --repo=${repo} --integration-commit=${revision self} \
+          --sophia-tree=${host} --sophia-rev=${revision host} \
           --sophia=${sophiaPackage}/bin/sophia \
           --factotum=${sophiaPackage}/bin/sophia-factotum \
           --pam-helper=${sophiaPackage}/bin/sophia-factotum-pam \
-          --draw-raster=${sophiaPackage}/bin/sophia-draw-raster \
+          --draw-raster="$draw" \
           --xtask=${xtask}/bin/xtask --preflight=${xtask}/bin/active-session-preflight \
           --hagia=$hagia --hagia-commit=${revision hagia} \
           --narthex=${narthexPackage}/bin/narthex --narthex-commit=${revision narthex} \
           --profile=${hagia}/examples/config/default.kdl \
           --c-sdk=${sdk} --c-sdk-rev=${sdkRevision} \
           --verifier-interpreter=${pkgs.bash}/bin/bash \
+          ${lib.optionalString qualified panel.files} \
           --file=target/release/lom=${components.lom} \
           --file=target/release/bemenu-sophia=${components.bemenu-sophia} \
           --file=target/release/kleis=${components.kleis} \
@@ -188,11 +206,21 @@
           ${lib.optionalString withDock ''--file=share/sophia-niltempus-desktop/provlita-source=${dockSource}''} \
           ${lib.optionalString withDock ''--file=share/sophia-niltempus-desktop/provlita.kdl=${dockConfig}''} \
           --file=share/sophia-niltempus-desktop/desktop.kdl=${profile}
+        ${lib.optionalString qualified panel.sealed}
       '';
-      desktop = desktopFor false;
-      desktop-dock = desktopFor true;
+      desktop = desktopFor {};
+      desktop-dock = desktopFor { withDock = true; };
     in
     {
+      # A site flake supplies its own locked inputs. Ordinary packages neither
+      # fetch those trees nor select a site owner.
+      lib.desktopWithDraw = drawHost:
+        assert lib.assertMsg (builtins.pathExists (drawHost.outPath + "/crates/sophia-runtime/src/bin/sophia-draw-raster.rs"))
+          "The draw variant requires a matching Sophia raster helper";
+        desktopFor { inherit drawHost; };
+      lib.desktopWithPanel = args: desktopFor {
+        panel = import ./nix/qualified-panel.nix { inherit pkgs craneLib system; } args;
+      };
       packages.${system} = {
         inherit xtask desktop desktop-dock;
         provlita = provlitaPackage;

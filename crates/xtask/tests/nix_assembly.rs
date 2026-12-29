@@ -36,7 +36,10 @@ fn arguments(a: &Assembly, out: &Path) -> Vec<String> {
         ("sophia", path(&a.binaries.sophia)),
         ("factotum", path(&a.binaries.factotum)),
         ("pam-helper", path(&a.binaries.pam_helper)),
-        ("draw-raster", path(&a.binaries.draw_raster)),
+        (
+            "draw-raster",
+            path(a.binaries.draw_raster.as_ref().unwrap()),
+        ),
         ("xtask", path(&a.binaries.xtask)),
         ("preflight", path(&a.binaries.preflight)),
         ("hagia", path(&a.pair.hagia)),
@@ -102,6 +105,30 @@ fn a_nix_assembly_equals_the_direct_assembly() {
     assert_eq!(nix["target/release/sophia-draw-raster"].1, 0o755);
     let sums = String::from_utf8(nix["SHA256SUMS"].0.clone()).unwrap();
     assert!(sums.contains("  target/release/sophia-draw-raster\n"));
+}
+
+#[test]
+fn ordinary_assembly_explicitly_omits_the_optional_helper() {
+    let dir = Dir::new("no-draw");
+    let a = assembly(&dir.0);
+    let out = dir.0.join("ordinary");
+    let mut args = arguments(&a, &out);
+    let index = args
+        .iter()
+        .position(|arg| arg.starts_with("--draw-raster="))
+        .unwrap();
+    args[index] = format!("--draw-raster={}", a.binaries.factotum.display());
+    assert!(run(&args).unwrap_err().contains("same Sophia output"));
+    args[index] = "--draw-raster=none".into();
+    assert!(run(&args).unwrap_err().contains("unexpected draw helper"));
+    fs::remove_file(a.binaries.draw_raster.unwrap()).unwrap();
+    run(&args).unwrap();
+    assert!(!out.join("target/release/sophia-draw-raster").exists());
+    assert!(
+        !fs::read_to_string(out.join("SHA256SUMS"))
+            .unwrap()
+            .contains("sophia-draw-raster")
+    );
 }
 
 #[test]

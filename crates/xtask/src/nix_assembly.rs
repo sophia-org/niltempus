@@ -7,7 +7,7 @@
 //! cargo xtask assemble-nix --out=/ABS --built-at-utc=YYYY-MM-DDTHH:MM:SSZ \
 //!   --release-id=ID --repo=/ABS --integration-commit=SHA --sophia-tree=/ABS \
 //!   --sophia-rev=SHA --sophia=/ABS --factotum=/ABS --pam-helper=/ABS \
-//!   --draw-raster=/ABS --xtask=/ABS --preflight=/ABS --hagia=/ABS --hagia-commit=SHA --narthex=/ABS \
+//!   --draw-raster=/ABS|none --xtask=/ABS --preflight=/ABS --hagia=/ABS --hagia-commit=SHA --narthex=/ABS \
 //!   --narthex-commit=SHA --profile=/ABS --c-sdk=/ABS --c-sdk-rev=SHA \
 //!   [--verifier-interpreter=/ABS] [--file=DEST=/ABS ...]
 //!
@@ -34,7 +34,7 @@ use crate::{hex, read, sha256};
 
 const USAGE: &str = "usage: cargo xtask assemble-nix --out=/ABS --built-at-utc=YYYY-MM-DDTHH:MM:SSZ \
 --release-id=ID --repo=/ABS --integration-commit=SHA --sophia-tree=/ABS --sophia-rev=SHA \
---sophia=/ABS --factotum=/ABS --pam-helper=/ABS --draw-raster=/ABS --xtask=/ABS \
+--sophia=/ABS --factotum=/ABS --pam-helper=/ABS --draw-raster=/ABS|none --xtask=/ABS \
 --preflight=/ABS --hagia=/ABS --hagia-commit=SHA --narthex=/ABS --narthex-commit=SHA --profile=/ABS --c-sdk=/ABS \
 --c-sdk-rev=SHA [--verifier-interpreter=/ABS] [--file=DEST=/ABS ...]";
 
@@ -153,6 +153,27 @@ pub fn run(args: &[String]) -> Result<Vec<String>, String> {
         ));
     }
     let sophia_tree = directory("sophia-tree")?;
+    let sophia = file("sophia")?;
+    let helper = sophia.with_file_name("sophia-draw-raster");
+    let draw_raster = match get("draw-raster")? {
+        "none" => {
+            if helper.try_exists().map_err(|e| e.to_string())?
+                || extra_files
+                    .iter()
+                    .any(|(_, dest)| dest == Path::new("target/release/sophia-draw-raster"))
+            {
+                return Err("unexpected draw helper in ordinary release".into());
+            }
+            None
+        }
+        _ => {
+            let path = file("draw-raster")?;
+            if path != helper {
+                return Err("draw helper must come from the same Sophia output".into());
+            }
+            Some(path)
+        }
+    };
     let (hagia, narthex, profile) = (file("hagia")?, file("narthex")?, file("profile")?);
     let sdk = verify_vendored(&directory("c-sdk")?, get("c-sdk-rev")?)?;
     let pair = WmPair {
@@ -175,12 +196,12 @@ pub fn run(args: &[String]) -> Result<Vec<String>, String> {
         sophia_rev: get("sophia-rev")?.to_owned(),
         integration_commit: get("integration-commit")?.to_owned(),
         binaries: Binaries {
-            sophia: file("sophia")?,
+            sophia,
             xtask: file("xtask")?,
             preflight: file("preflight")?,
             factotum: file("factotum")?,
             pam_helper: file("pam-helper")?,
-            draw_raster: file("draw-raster")?,
+            draw_raster,
         },
         pair,
         out,

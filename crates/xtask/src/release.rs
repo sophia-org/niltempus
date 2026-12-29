@@ -304,7 +304,7 @@ pub struct Binaries {
     pub pam_helper: PathBuf,
     /// The draw raster helper, from the same Sophia build. Session starts it
     /// from its own directory, so it sits beside `sophia`.
-    pub draw_raster: PathBuf,
+    pub draw_raster: Option<PathBuf>,
 }
 
 /// Everything `assemble` needs, already verified.
@@ -424,11 +424,13 @@ fn lay_out(a: &Assembly) -> Result<(), String> {
         (&a.binaries.preflight, "active-session-preflight"),
         (&a.binaries.factotum, "sophia-factotum"),
         (&a.binaries.pam_helper, "sophia-factotum-pam"),
-        (&a.binaries.draw_raster, "sophia-draw-raster"),
         (&a.pair.hagia, "hagia"),
         (&a.pair.narthex, "narthex"),
     ] {
         install(source, &release.join(name), 0o755)?;
+    }
+    if let Some(helper) = &a.binaries.draw_raster {
+        install(helper, &release.join("sophia-draw-raster"), 0o755)?;
     }
     for (name, source) in COMMANDS {
         install(&a.repo.join(source), &out.join("bin").join(name), 0o755)?;

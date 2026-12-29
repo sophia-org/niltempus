@@ -15,6 +15,70 @@ Nix store. A change to one component rebuilds that component and the small
 derivation that lays out the release; with nothing to compile it takes about
 ten seconds.
 
+## Qualified variants
+
+The default and dock keep their locked Sophia, ordinary Lom, profile and
+launcher. They include the raster helper when shipped by Sophia and pass
+`--draw-raster=none` when absent. A build requiring the helper
+calls `niltempus.lib.desktopWithDraw drawSophia` from a site flake. Pin
+`drawSophia` to a revision that builds both executables in the same output.
+For this explicit variant an absent helper, a separate helper path or an omitted argument fails closed.
+
+For a sheet release use a separate reviewed site flake. Keep its lockfile and
+decision records together. The desktop repository carries no site key or
+extra source snapshots. The site flake can expose a package like this.
+
+```nix
+packages.x86_64-linux.desktop = niltempus.lib.desktopWithPanel {
+  inherit sophia recovery panelLom;
+  owner = ownerPackage;
+  site = builtins.fromJSON (builtins.readFile ./site.json);
+  review = builtins.fromJSON (builtins.readFile ./review.json);
+};
+```
+
+- Pin all three Git inputs. Sophia must export `sophia-review`. The recovery
+  Lom flake supplies `lom-lean` and `vulkan-loader`. Use a `flake = false` input
+  for the sheet Lom. Its Cargo.lock must pin all eleven SDK packages to
+  the official Git URL with the exact requested and resolved commit in
+  [sdk-pin.nix](../nix/sdk-pin.nix). Crane vendors that lock directly.
+- The site record contains exactly `service` (`sophia-panel-owner`), `socket`
+  (`/run/sophia-panel/owner.sock`), `publicKey` (32 bytes in lowercase hex)
+  and the lowercase SHA-256 values `ownerSha256`, `runSha256` and
+  `logRunSha256` for `sophia-panel-owner`, `run` and `log-run` in the owner
+  output. Never supply signing material to Nix.
+- The review record contains `inputs` with a `rev` and `narHash` for each
+  of the three named sources, `sdkRev` equal to
+  `71b3e74ed070688f403ab1790c5543643026d93c`, `siteSha256` over `builtins.toJSON site`,
+  `sessionSha256` and `entrySha256` over the files in
+  [panel-review.nix](../nix/panel-review.nix), and `siblingSha256` and
+  `recoverySha256` over the independently reviewed post-fixup executables.
+  Record these values before assembly. Do not generate approvals from
+  whatever happens to be in the current build.
+
+Only this variant passes the three lean frame flags and binds Session to
+the reviewed sibling. The default profile has one direct GPU bar and
+enables content input. Session also needs exactly one published output at
+selection time. Two active outputs prevent sheet selection.
+The installer still handles desktop files only.
+Verify owner provisioning, listener and site policy separately before
+switching. A matching owner artifact cannot establish live readiness.
+
+The sheet variant needs one active output and a single direct GPU bar.
+For a managed login, check the bar's connection and grant epochs in
+`${XDG_STATE_HOME:-$HOME/.local/state}/sophia/managed-session/current/notable.log`.
+Require revision 17 and a sheet record with `status=shown`. The ordinary
+lean recovery bar negotiates revision 13. See [Sophia's panel
+guide](https://github.com/sophia-org/sophia/blob/master/docs/panel-sheet.md)
+for the display and recovery rules.
+
+Run the fixture checks from the repository root.
+
+```sh
+bash nix/check-qualified.sh
+cargo test --locked --offline -p xtask --test nix_assembly
+```
+
 ## What a release contains
 
 The `desktop-dock` candidate adds Provlita to the bar and launcher:
