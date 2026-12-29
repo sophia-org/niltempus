@@ -30,11 +30,12 @@ def sophia_build(repo, dest):
             if event["reason"] == "compiler-artifact":
                 yield event
 
-    libs = {item["target"]["name"]: Path(file)
-            for item in artifacts("build", "--lib", "-p", "sophia-config", "-p", "sophia-runtime")
+    build = list(artifacts("build", "--lib", "-p", "sophia-config", "-p", "sophia-runtime"))
+    libs = {item["target"]["name"]: Path(file) for item in build
             for file in item["filenames"] if file.endswith(".rlib")}
-    deps = libs["sophia_runtime"].parent / "deps"
-    sp.run(["rustc", "--edition=2024", "-L", f"dependency={deps}", "-L",
+    # Cargo may put each dependency in a separate build directory.
+    dirs = sorted({Path(file).parent for item in build for file in item["filenames"]})
+    sp.run(["rustc", "--edition=2024", *(f"-Ldependency={d}" for d in dirs), "-L",
             "native=" + env["LIBRARY_PATH"], "--extern", f"sophia_config={libs['sophia_config']}",
             "--extern", f"sophia_runtime={libs['sophia_runtime']}", HERE / "probe.rs",
             "-o", dest / "probe"], cwd=repo, env=env, check=True)
