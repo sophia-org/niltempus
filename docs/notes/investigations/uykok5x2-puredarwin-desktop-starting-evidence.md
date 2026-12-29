@@ -310,3 +310,34 @@ protected shell producer and reader using the portable pixel path in
 [Sophia t461](https://github.com/sophia-org/sophia/blob/master/docs/notes/plans/93fqmk14-critical-path-to-portable-shared-pixel-memory-and-native-application-windows.md#t461).
 Then check the launcher with a small approved catalog and guest-built
 libraries. No menu or panel was shown in this experiment.
+
+## Bemenu CPU preview
+
+On December 29, 2026, the Mini displayed the [standalone preview](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#preview-bemenu-on-the-full-image)
+on the full ARM64 guest with Sophia `15cc49b7f` and the Niltempus
+Bemenu pin `2a1a73fbec1e0c5552d965b3b7aa3fd6b2e4977b`. Bemenu's
+`lib/renderers/sophia/raster.c` measures text through Pango and paints
+with Cairo. [Lom uses Vello](../../lom-content.md).
+
+The guest supplied the libraries and Inter fonts. The preview used
+Bemenu's menu, font setup, semantic input and CPU raster code. The
+preview harness supplied the four labels and translated the virtual
+keyboard and tablet events. It never connected to a desktop or
+requested a launch. The full guest's fixed boot hook copied three
+unused empty files in place of the WM, profile and keyboard library.
+
+The check read all 1280 × 800 pixels from QEMU, verified the margins
+and doubled pixels, and compared the reconstructed RGB checksum with
+the guest's 640 × 360 raster. It also checked text and highlight colors
+in each row. Space moved the highlight from Terminal to Calculator.
+A tablet click selected Text Editor. Reset restored the exact Terminal
+frame. Escape ended the guest test.
+
+In a visible Cocoa window, two Space presses selected Calculator and
+then Files. R restored the first frame and Return ended the run.
+Calculator's PNG matched the headless capture byte for byte. The Mini
+keeps it at `~/.local/state/sophia-mini/puredarwin/menu/selection.png`.
+
+This leaves the revision 10 ring refusal unchanged. Super+Space, a
+Session-supplied catalog, protected presentation over the desktop,
+focus restoration and application launch still require a shell test.

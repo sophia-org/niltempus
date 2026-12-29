@@ -116,6 +116,34 @@ one placement for a state generation that does not exist. Both ends
 must see `RejectedInvalid`. Green must keep focus until the second
 Super+l succeeds. Restart the WM with red focused and click green.
 
+### Preview Bemenu on the full image
+
+The standalone preview shows four sample labels. Press Space to move
+the highlight, click a row to select it, or press R to reset. Return
+and Escape both quit. Nothing launches.
+
+```sh
+~/.local/state/sophia-mini/puredarwin/menu/start
+~/.local/state/sophia-mini/puredarwin/menu/start --check
+```
+
+On another Apple silicon Mac, use Sophia's full guest prerequisites
+and a clean checkout of the Bemenu revision in `flake.lock`. The build
+also needs pkg-config, Cairo, Pango and Fontconfig. From Niltempus run
+
+```sh
+python3 -B tools/puredarwin/menu.py "$SOPHIA" "$BEMENU" "$KC" "$BUNDLE"
+python3 -B tools/puredarwin/menu.py --check --capture selection.png "$SOPHIA" "$BEMENU" "$KC" "$BUNDLE"
+python3 -B -m unittest discover -s tools/puredarwin
+```
+
+The optional capture needs a new path. The runner builds Bemenu's
+menu, input and raster code with the host headers and links the guest
+executable to the full image's libraries. It uses the virtual display
+directly. The [preview results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#bemenu-cpu-preview)
+cover rendering and input. The authenticated launcher still needs the
+shared pixel path described below.
+
 ### Portable Session prerequisite
 
 Keep the Linux launcher and add host implementations behind the same
