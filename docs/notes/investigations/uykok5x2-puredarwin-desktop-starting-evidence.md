@@ -280,3 +280,33 @@ The older host and minimal guest controls also passed. The probe now
 uses Cargo's artifact directories because Rust 1.101 placed dependency
 archives outside `debug/deps`. Its expected refusal of an ordinary WM
 launch is separate from the protected private session above.
+
+## Bemenu needs a portable shell image path
+
+On December 29, 2026, the Mini tried the launcher in isolation. The
+Niltempus pin `2a1a73f` uses C SDK `25be47d4`. Its Mac build stopped
+in `desktop_connection.c` at peer credentials and the two socket
+creation flags `SOCK_NONBLOCK` and `SOCK_CLOEXEC`.
+
+A scratch build paired Bemenu `f494e88` with the C SDK `331c4aa5`
+from Hagia. Apple's Make 3.81 did not understand the target-specific
+`private` rules. Compiling the launcher directly with Clang exposed
+a second issue. Its idle wait uses `ppoll`. For this experiment only,
+a local `pselect` wait changed the signal mask during the sleep and
+a zero-timeout poll collected the event flags. The executable linked
+against Homebrew's Cairo, Pango and Fontconfig libraries. It printed
+help and refused to serve without a Session endpoint. The wait and
+the renderer have no guest acceptance.
+
+The launcher in `lib/renderers/sophia/files_frame.c` needs a revision
+10 ring. The SDK's `src/shell_session/ring.c` calls
+`sophia_ip_ring_create`. A Mac probe requested two 640 × 360 BGRA
+slots. It returned `SOPHIA_IPR_REFUSED`, `errno = ENOTSUP` and fd −1,
+as specified by the non-Linux branch in `src/image_producer/ring.c`.
+The SDK's experimental Mach storage is separate from this API.
+
+Keep the desktop pins unchanged. Before wiring Super+Space, test a
+protected shell producer and reader using the portable pixel path in
+[Sophia t461](https://github.com/sophia-org/sophia/blob/master/docs/notes/plans/93fqmk14-critical-path-to-portable-shared-pixel-memory-and-native-application-windows.md#t461).
+Then check the launcher with a small approved catalog and guest-built
+libraries. No menu or panel was shown in this experiment.
