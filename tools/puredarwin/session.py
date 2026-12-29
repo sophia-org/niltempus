@@ -24,6 +24,9 @@ def check_launch(wm):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="drive the guest via QMP and exit")
+    images = parser.add_mutually_exclusive_group()
+    images.add_argument("--full", type=Path, metavar="BUNDLE", help="prepared ARM64 virt-full guest")
+    images.add_argument("--minimal", action="store_true", help="use the pinned minimal guest")
     for name in ("sophia", "hagia", "puredarwin", "procage", "kernel"):
         parser.add_argument(name, type=lambda arg: Path(arg).resolve(strict=True))
     args = parser.parse_args()
@@ -40,8 +43,9 @@ def main():
         if original.count(entry) != 1:
             raise ValueError("expected one guest WM entry")
         profile.write_text(original.replace(entry, 'window-manager "/wm"'))
+        image = ["--full", args.full.resolve(strict=True)] if args.full else []
         subprocess.run([args.sophia / "tools/darwin/run", "wm-check" if args.check else "wm",
-                        args.puredarwin, args.procage, args.kernel, wm, profile], check=True)
+                        args.puredarwin, args.procage, args.kernel, wm, profile, *image], check=True)
 
 
 if __name__ == "__main__":

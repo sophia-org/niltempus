@@ -42,6 +42,26 @@ the installed desktop, pins and original disk alone. The two-window check
 ends after focus, recovery and shutdown. A third column, workspace
 changes, invalid projections and the other desktop roles remain follow-ups.
 
+### Repeat on the full ARM64 image
+
+Prepare `image-arm64-virt-full` using the instructions in Sophia's
+`docs/puredarwin-vm.md`. Set `BUNDLE` to the local copy on the Mac.
+Keep all five source and kernel arguments unchanged.
+
+```sh
+python3 -B tools/puredarwin/session.py --check --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+python3 -B tools/puredarwin/session.py --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+python3 -B tools/puredarwin/session.py --check --minimal "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+The first command checks the guest library and the upstream kernel's
+refusal before it starts the protected session with the development
+kernel. Require the same six display matches and both launch retirements.
+Use the second command for a visible run. The third repeats the original
+control. Keep the minimal image available until both full runs pass.
+This test replaces Argon's automatic launch in a disposable copy. It
+does not install Hagia as a login session.
+
 ### Portable Session prerequisite
 
 Keep the Linux launcher and add host implementations behind the same

@@ -159,3 +159,17 @@ The full image has yet to boot here. Verify symbol loading and the
 kernel grant independently. The minimal demo links the compiler directly
 and still requires the development kernel for supervised launch. Its
 disk offsets and serial startup commands belong to that image alone.
+
+## Image selection controls
+
+On December 29, 2026, `session.py --check --minimal` passed with Sophia
+`7dbc52380`, Hagia `70f69d8`, PureDarwin `5fce239` and Procage `2c8188c`.
+The guest build emitted no warnings. The six display comparisons covered
+both focus directions, a click, recovery and input after recovery.
+
+A rehearsal of `--check --full` used a modified minimal disk with a
+locally built sandbox library and an Argon job. Both boots compiled a
+profile. The pinned kernel refused the grant and the development kernel
+ran Hagia. A separate Cocoa run restored focus after two restarts.
+This rehearsal tests the runner only. Full image acceptance requires
+the actual `image-arm64-virt-full` build and its own library.
