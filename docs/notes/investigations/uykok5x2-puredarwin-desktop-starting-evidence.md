@@ -205,7 +205,7 @@ right through two restarts and exited on Escape. The build emitted no
 warnings. These were synthetic surfaces with virtual input.
 
 The Mini keeps `verified.log`, `cocoa.log`, the bundle manifest and the
-two Cocoa captures under `~/.local/state/sophia-mini/procage-freebsd/full/`.
+two Cocoa captures under `~/.local/state/sophia-mini/puredarwin/full/`.
 
 ## Three-column scrolling
 
@@ -238,4 +238,4 @@ the six-frame two-window control. Both protected launches encountered
 the expected denial and retired. In a separate visible full guest, the
 captures immediately before and after restart were identical. Escape
 exited cleanly. The Mini keeps the traces, build hashes and captures in
-`~/.local/state/sophia-mini/procage-freebsd/full/scroll/`.
+`~/.local/state/sophia-mini/puredarwin/full/scroll/`.

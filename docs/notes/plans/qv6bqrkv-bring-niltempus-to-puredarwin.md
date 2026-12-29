@@ -59,7 +59,7 @@ refusal before it starts the protected session with the development
 kernel. Require the same six display matches and both launch retirements.
 Use the second command for a visible run. The third repeats the original
 control. The [full runs passed](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#full-arm64-acceptance).
-On the Mini, `~/.local/state/sophia-mini/procage-freebsd/session/start`
+On the Mini, `~/.local/state/sophia-mini/puredarwin/session/start`
 selects the full bundle by default. Add `--check` to automate the two
 boots or `--minimal` to return to the smaller disk. The portable
 `session.py` command still needs `--full "$BUNDLE"` to select that image.
@@ -76,7 +76,7 @@ Use Super+h twice to return to the original left column. Click a visible
 column to focus it. Press R while scrolled to check recovery.
 
 ```sh
-~/.local/state/sophia-mini/procage-freebsd/session/start --scroll-check
+~/.local/state/sophia-mini/puredarwin/session/start --scroll-check
 python3 -B tools/puredarwin/session.py --scroll-check --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
 ```
 
