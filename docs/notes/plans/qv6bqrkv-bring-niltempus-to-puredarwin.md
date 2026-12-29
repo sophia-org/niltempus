@@ -1,0 +1,119 @@
+---
+id: qv6bqrkv
+date: 2026-12-29
+kind: plan
+tags: [plan, milestone, puredarwin]
+---
+# Bring Niltempus to PureDarwin
+
+## First experiment
+
+**Can a separately launched Hagia commit a scroller layout through a real
+Sophia Session on PureDarwin?** Use one virtual output and two synthetic
+surfaces. Start headless so a failed launch cannot be mistaken for a
+rendering bug. A visible follow-up must show that the committed layout
+drives the guest display.
+
+The [desktop decision](../decisions/ae6xvjl5-keep-the-niltempus-desktop-on-puredarwin.md)
+explains the choice of components. Check the [starting evidence](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md)
+before selecting source revisions.
+
+### Portable Session prerequisite
+
+Keep the Linux launcher and add host implementations behind the same
+Session checks. Each must restrict the child before client code runs,
+pass the launch channel, establish the supervised role's identity and
+withdraw authority on exit. Run the same headless test on Linux and on
+each new host. An ordinary application login cannot authorize a WM.
+Keep a missing host operation visible as a refusal.
+
+The [December controls](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#current-hagia-and-the-launch-boundary)
+reached this refusal on macOS and PureDarwin. Resolve it in Sophia before
+advancing to the layout checks.
+
+### Establish the controls
+
+From a Sophia checkout containing the local VM commit, on the Apple
+silicon Mac, follow the prerequisites in `docs/puredarwin-vm.md` and run
+
+```sh
+git rev-parse HEAD
+git status --short
+tools/darwin/run desktop-check
+```
+
+Keep that guest image and kernel fixed. Save the exit status and frame
+digests. Use a separate worktree for the Darwin Session changes. Keep the
+existing VM test as a control throughout the port.
+
+In a clean build directory, compare the pinned Hagia with the newer
+Darwin-capable revision in the starting evidence. Inspect each binary's
+dynamic dependencies with `otool -L`. Check that the selected binary
+loads in the guest, validates the staged policy, obtains OS entropy
+and stops on SIGTERM. Repeat the 64 selected checks and record any
+change to the test set. Apply an old workaround only after reproducing
+its failure. Keep any Nim library changes private to the build.
+
+### Prove the Session connection
+
+1. Derive a disposable profile from [desktop.kdl](../../../profiles/desktop.kdl).
+   Keep scroller, three workspaces on one output and the column bindings.
+   Leave out the second output, PCI filters, host administration, startup
+   applications and GPU requests. Use a private test session with no
+   access to the installed login. Have Sophia stage the policy for Hagia.
+2. Exercise Sophia's real WM service on macOS first, then inside the
+   guest. Identify which launch, child identity, wakeup or lifetime
+   operations still require Linux. Isolate each missing host operation in
+   Sophia. A scripted peer can narrow a failure but cannot pass this test.
+3. Have Session register and supervise Hagia, then authenticate through
+   Factotum and attach to the WM export over 9P2000.L. Verify negotiation,
+   profile activation and committed configuration before the first cycle.
+   Refuse an unauthenticated attach. Stop here if authentication cannot
+   be established.
+4. Supply two opaque layout nodes. Record Hagia's submitted projection,
+   the committed outcome and the resulting Engine layout. Exercise
+   `focus-column-next` and `focus-column-prev`. Match focused handles
+   and geometry to each committed result. Keep titles, application
+   identifiers and pixels out of Hagia.
+5. Exercise an invalid projection with a controlled test peer in a
+   separate run. Require `RejectedInvalid` and unchanged committed state.
+   Restart Hagia through Session. Require a fresh authenticated epoch,
+   refusal of the old connection and a new committed layout. On shutdown,
+   reap the child and verify the private endpoints are gone.
+
+Follow Sophia's [WM startup and outcomes](https://github.com/sophia-org/sophia/blob/master/docs/sophia-wm-files.md#start-up-order)
+and [launch authentication](https://github.com/sophia-org/sophia/blob/master/docs/factotum-launch-authentication.md).
+Reuse cases from the [offline lifecycle work](../../wm-lifecycle.md).
+The [physical gates](../../hagia-gates.md) remain separate.
+
+### Show the result
+
+Keep the guest framebuffer and virtual USB devices. Replace the example's
+fixed placements with committed Engine geometry. Route keyboard and
+pointer input through Sophia. Show two columns, then a third to force
+scrolling at the profile's half-width setting. Switch workspaces and
+return. Verify the active column, visible bounds and focus marker
+against the committed state after each action. Repeat after WM restart.
+
+Save source revisions, local changes, build flags, SDK and profile
+digests, guest and binary hashes, outcomes, geometry, frame comparisons
+and teardown results. Record macOS, headless guest and visible guest
+results separately. A VM pass does not qualify hardware or a real login.
+
+## After the first experiment
+
+| Milestone | What demonstrates success |
+| --- | --- |
+| Bemenu | Use the authenticated shell role with GPU access denied. Super+Space opens the menu, Escape restores focus, and selecting one approved entry launches it exactly once. Use a small guest catalog. |
+| Lom | Try CPU presentation through a supported shell image path. Reserve the top 24 pixels, verify the scroller respects the work area, then restart the panel without disturbing application focus. The daily profile currently requests direct GPU access. |
+| PureDarwin applications | Supply an X11-enabled framework build and a guest Sophia X11 endpoint. Try Calculator with `PD_WINDOWSERVER=x11`. Verify map, keyboard input, resize, redraw and close. Record the first missing library, request or extension on failure. |
+| Native application backend | Review a PureDarwin WindowServer backend only after measuring the X11 result and checking Sophia's supported native window, input, pixel and lifetime contracts. Keep clipboard and drag transfers under portal authority. |
+| Login and packaging | Build a reproducible guest image from reviewed pins. Qualify lock, recovery, logout and rollback before proposing it for daily use. |
+
+Bemenu and Lom both need a working shell presentation path. GPU denial
+alone does not provide one. Coordinate with Sophia's
+[portable pixel and shell work](https://github.com/sophia-org/sophia/blob/master/docs/notes/plans/93fqmk14-critical-path-to-portable-shared-pixel-memory-and-native-application-windows.md#t461).
+The WM experiment can proceed independently. An X11 probe can run as soon
+as the guest has the necessary libraries and X server. PureDarwin's
+[backend selector](https://github.com/PureDarwin/PureDarwin/blob/main/src/Frameworks/WindowServer/rpc_select.c)
+shows how to select X11. It does not establish application compatibility.

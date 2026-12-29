@@ -1,0 +1,40 @@
+// Disposable profile for a single virtual display. Paths refer to the guest.
+schema 1
+policy {
+    layout scroller
+    focus-follows-mouse #true
+    view-count 3
+    workspace 1 output-key=1
+    workspace 2 output-key=1
+    workspace 3 output-key=1
+    gaps 8
+    default-column-width {
+        proportion 0.5
+    }
+    center-focused-column on-overflow
+    always-center-single-column #true
+}
+shortcut {
+    profile triad-daily-driver
+    bind Super+1 "policy:focus-workspace 1"
+    bind Super+2 "policy:focus-workspace 2"
+    bind Super+3 "policy:focus-workspace 3"
+    bind Super+h policy:focus-column-prev
+    bind Super+l policy:focus-column-next
+    bind Super+Left policy:focus-column-prev
+    bind Super+Right policy:focus-column-next
+}
+session {
+    window-manager "/hagia"
+}
+output {
+    availability "adaptive"
+    fallback-policy-key 1
+    named Virtual-1 {
+        policy-key 1
+        mode "1280x800@60"
+        position 0 0
+        enabled #true
+        focus-at-startup #true
+    }
+}

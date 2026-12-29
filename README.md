@@ -27,6 +27,9 @@ shell components from the desktop profile.
 ## Documentation
 
 - [Building and installing](docs/install.md).
+- [PureDarwin desktop plan](docs/notes/plans/qv6bqrkv-bring-niltempus-to-puredarwin.md)
+  and [why keep the Niltempus components](docs/notes/decisions/ae6xvjl5-keep-the-niltempus-desktop-on-puredarwin.md).
+  The first experiment pairs Hagia with an authenticated Sophia Session in a VM.
 - [Operations](docs/operations.md): the installed session's runbook, logs and
   recovery, bound Nim dependencies and prepared physical inputs.
 - [Physical runners](docs/physical-runners.md): every attended hardware gate
