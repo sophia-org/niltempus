@@ -39,8 +39,8 @@ opening a window. Allow time for a 47-second idle check.
 The launcher builds a private copy of Hagia, substitutes `/wm` for
 `/hagia` in a temporary guest profile and calls Sophia's runner. It leaves
 the installed desktop, pins and original disk alone. The two-window check
-ends after focus, recovery and shutdown. A third column, workspace
-changes, invalid projections and the other desktop roles remain follow-ups.
+ends after focus, recovery and shutdown. Workspace changes, invalid
+projections and the other desktop roles remain follow-ups.
 
 ### Repeat on the full ARM64 image
 
@@ -66,6 +66,24 @@ boots or `--minimal` to return to the smaller disk. The portable
 
 The test disables Argon and console login in a disposable copy. It
 does not install Hagia as a login session.
+
+### Scroll three columns
+
+On the Mini, start the demo and press 3. Hagia inserts the new green
+column to the right of the focused one. With the first column focused
+at startup, Super+l brings the original right column back into view.
+Use Super+h twice to return to the original left column. Click a visible
+column to focus it. Press R while scrolled to check recovery.
+
+```sh
+~/.local/state/sophia-mini/procage-freebsd/session/start --scroll-check
+python3 -B tools/puredarwin/session.py --scroll-check --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+The check compares ten complete frames. It checks the display positions
+of all three columns, including the one beyond the output edge, and
+requires the focused column to stay fully visible. Use `--check` for the
+original two-window control.
 
 ### Portable Session prerequisite
 

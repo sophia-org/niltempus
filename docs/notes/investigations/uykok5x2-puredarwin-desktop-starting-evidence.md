@@ -206,3 +206,36 @@ warnings. These were synthetic surfaces with virtual input.
 
 The Mini keeps `verified.log`, `cocoa.log`, the bundle manifest and the
 two Cocoa captures under `~/.local/state/sophia-mini/procage-freebsd/full/`.
+
+## Three-column scrolling
+
+On December 29, 2026, the [scroll check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#scroll-three-columns)
+ran against Sophia `d3e59bb75` with the same Hagia, Procage, development
+kernel and profile as the two-window check. The full guest's test job
+once missed startup even with console login disabled. The disposable
+disk now starts the test from `/etc/rc.server`. The new bundle manifest
+SHA-256 is `f8aa273c27a017b5dfc71a4d86e4e3e863bafcccdf200dca8747d30391ebd406`.
+
+Hagia inserted green between blue and red. All columns were 308 × 344
+at y = 8. Each scroll moved the strip 316 logical pixels. These are the
+committed x positions, including the column beyond the visible output.
+
+| Input | Blue | Green | Red | Focus |
+| --- | ---: | ---: | ---: | --- |
+| Start | 8 | absent | 324 | Blue |
+| 3 | 8 | 324 | 640 | Green |
+| Super+l | −308 | 8 | 324 | Red |
+| Click left | −308 | 8 | 324 | Green |
+| Super+h | 8 | 324 | 640 | Blue |
+| Click right | 8 | 324 | 640 | Green |
+| Super+l | −308 | 8 | 324 | Red |
+| R and checkpoint refresh | −308 | 8 | 324 | Red |
+| Super+h | −308 | 8 | 324 | Green |
+| Super+h | 8 | 324 | 640 | Blue |
+
+The full and minimal guests matched all ten 1280 × 800 frames and passed
+the six-frame two-window control. Both protected launches encountered
+the expected denial and retired. In a separate visible full guest, the
+captures immediately before and after restart were identical. Escape
+exited cleanly. The Mini keeps the traces, build hashes and captures in
+`~/.local/state/sophia-mini/procage-freebsd/full/scroll/`.
