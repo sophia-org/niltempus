@@ -138,3 +138,24 @@ and exited on Escape. QEMU supplied input in both runs.
 This is a private two-surface fixture. It leaves the installed session,
 application launch, desktop shell, login and lock untested. No desktop
 pins changed.
+
+## Which ARM64 image carries the desktop libraries?
+
+The [December release](https://github.com/PureDarwin/PureDarwin/releases/tag/v2026.12.1)
+publishes one ARM64 QEMU disk, `virt-minimal`. Its other ARM64 disk
+targets the ThinkPad X13s. [Issue 350](https://github.com/PureDarwin/PureDarwin/issues/350#issuecomment-8195728388)
+concerns adding a library to the minimal image.
+
+For desktop testing, the next candidate is `image-arm64-virt-full`.
+The [image definitions](https://github.com/PureDarwin/PureDarwin/blob/329c9a1302ea96fe5ea733496beaacc6c43f73bb/nix/image-contents.nix#L1024-L1066)
+distinguish it from `image-arm64-virt`. The full build inherits
+[the Argon and AppKit packages](https://github.com/PureDarwin/PureDarwin/blob/329c9a1302ea96fe5ea733496beaacc6c43f73bb/nix/arm64.nix#L2154-L2189).
+Their [framework package](https://github.com/PureDarwin/PureDarwin/blob/329c9a1302ea96fe5ea733496beaacc6c43f73bb/nix/pkgs/apple/app-frameworks.nix#L300-L359)
+installs `/usr/lib/libsandbox.1.dylib`.
+
+An offline Nix dry run on Crunch for `image-arm64-virt-full` selected
+`puredarwin-libsandbox-1`, the application frameworks and Argon.
+The full image has yet to boot here. Verify symbol loading and the
+kernel grant independently. The minimal demo links the compiler directly
+and still requires the development kernel for supervised launch. Its
+disk offsets and serial startup commands belong to that image alone.
