@@ -146,7 +146,7 @@ publishes one ARM64 QEMU disk, `virt-minimal`. Its other ARM64 disk
 targets the ThinkPad X13s. [Issue 350](https://github.com/PureDarwin/PureDarwin/issues/350#issuecomment-8195728388)
 concerns adding a library to the minimal image.
 
-For desktop testing, the next candidate is `image-arm64-virt-full`.
+The desktop test uses `image-arm64-virt-full`.
 The [image definitions](https://github.com/PureDarwin/PureDarwin/blob/329c9a1302ea96fe5ea733496beaacc6c43f73bb/nix/image-contents.nix#L1024-L1066)
 distinguish it from `image-arm64-virt`. The full build inherits
 [the Argon and AppKit packages](https://github.com/PureDarwin/PureDarwin/blob/329c9a1302ea96fe5ea733496beaacc6c43f73bb/nix/arm64.nix#L2154-L2189).
@@ -155,8 +155,8 @@ installs `/usr/lib/libsandbox.1.dylib`.
 
 An offline Nix dry run on Crunch for `image-arm64-virt-full` selected
 `puredarwin-libsandbox-1`, the application frameworks and Argon.
-The full image has yet to boot here. Verify symbol loading and the
-kernel grant independently. The minimal demo links the compiler directly
+The [full image check](#full-arm64-acceptance) tested symbol loading
+and the kernel grant independently. The minimal demo links the compiler directly
 and still requires the development kernel for supervised launch. Its
 disk offsets and serial startup commands belong to that image alone.
 
@@ -173,3 +173,36 @@ profile. The pinned kernel refused the grant and the development kernel
 ran Hagia. A separate Cocoa run restored focus after two restarts.
 This rehearsal tests the runner only. Full image acceptance requires
 the actual `image-arm64-virt-full` build and its own library.
+
+## Full ARM64 acceptance
+
+On December 29, 2026, the Mini ran the protected two-window check with
+Niltempus `89037c1`, Sophia `4093122e0`, Hagia `70f69d8`, Procage `2c8188c`
+and the PureDarwin development kernel from `5fce239`. Crunch built the
+full image from upstream `b2385bf56d37946682209cd46994c95c7c43cc72`.
+The original image SHA-256 was
+`67f3f9b1b1917edbee2c2f128deb056e1be10e83b5de6bdf0722f2ea0288f6e6`.
+The stock kernel refused the launch grant. Both boots compiled a profile
+with the guest's own sandbox library.
+
+A repeat reached automatic console login without the test startup marker.
+After disabling the console login job on the copy, three consecutive
+stock boots passed before the combined check. The final bundle manifest
+SHA-256 was `429e3493d31e7ed3231f5254a55ed542f2eeb464db434d39dffb3eef82bc7408`.
+
+| Full check without console login | SHA-256 |
+| --- | --- |
+| Hagia | `e50940f7e652f8f29c09cc267d5554ec99ef711a5a56dbf47e279c868905f959` |
+| Temporary profile | `ba75e804cbb33f3ddca4425e973fb215770d9d52519ecb661763e2e9e40ca43a` |
+| Session | `80561e1c4fa9cd0a798d81222f0c5dec0c56eba3fc8f51bd38b3b4454de24495` |
+| Framebuffer helper | `7346f8e046704592e1a7baee080ff48dfbd5e2fcfd5c8f51cb9511bd5594fa2a` |
+
+With the development kernel, both columns kept their 308 × 344 layout.
+Focus went left, right, left, right, right after restart, then left.
+All six frames matched. Both launches encountered the expected denial
+and retired. Return exited cleanly. The Cocoa window kept focus on the
+right through two restarts and exited on Escape. The build emitted no
+warnings. These were synthetic surfaces with virtual input.
+
+The Mini keeps `verified.log`, `cocoa.log`, the bundle manifest and the
+two Cocoa captures under `~/.local/state/sophia-mini/procage-freebsd/full/`.

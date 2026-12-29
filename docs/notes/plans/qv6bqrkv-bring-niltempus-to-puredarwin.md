@@ -58,8 +58,13 @@ The first command checks the guest library and the upstream kernel's
 refusal before it starts the protected session with the development
 kernel. Require the same six display matches and both launch retirements.
 Use the second command for a visible run. The third repeats the original
-control. Keep the minimal image available until both full runs pass.
-This test replaces Argon's automatic launch in a disposable copy. It
+control. The [full runs passed](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#full-arm64-acceptance).
+On the Mini, `~/.local/state/sophia-mini/procage-freebsd/session/start`
+selects the full bundle by default. Add `--check` to automate the two
+boots or `--minimal` to return to the smaller disk. The portable
+`session.py` command still needs `--full "$BUNDLE"` to select that image.
+
+The test disables Argon and console login in a disposable copy. It
 does not install Hagia as a login session.
 
 ### Portable Session prerequisite
