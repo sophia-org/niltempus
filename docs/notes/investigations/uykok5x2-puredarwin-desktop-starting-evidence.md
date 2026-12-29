@@ -239,3 +239,29 @@ the expected denial and retired. In a separate visible full guest, the
 captures immediately before and after restart were identical. Escape
 exited cleanly. The Mini keeps the traces, build hashes and captures in
 `~/.local/state/sophia-mini/puredarwin/full/scroll/`.
+
+## Returning to the scrolled workspace
+
+On December 29, 2026, the Mini ran the [workspace check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#switch-workspaces)
+with Sophia `89bc12200` and Hagia `a6c895e`. The PureDarwin and Procage
+inputs were unchanged from the three-column run.
+
+Hagia `70f69d8` restored remembered focus only for maximized windows.
+After Super+1 the red column remained visible on the right, but focus
+fell back to blue at x = −308. The new navigation test reproduced the
+failure. Hagia now restores the most recent eligible focus before layout.
+The empty view still has no focus.
+
+On the full and minimal ARM64 disks all twelve frames matched. The
+first workspace stayed occupied while Super+2 and Super+3 selected
+different empty workspaces. R on workspace 2 restored an empty screen
+with workspace 2 still active. Super+1 returned to red at x = 324.
+Super+h moved to green and then blue. A click on the right focused green.
+Both protected launches retired cleanly.
+
+The visible full guest produced identical captures at cycles 1/3, 1/6
+and 2/3. The Mini keeps the original failure under
+`~/.local/state/sophia-mini/puredarwin/workspaces/before/` and the
+corrected captures under `workspaces/visible/`. The headless logs record
+the binary hashes. These checks cover virtual USB input and synthetic
+windows. Bemenu, Lom, login and lock remain separate.

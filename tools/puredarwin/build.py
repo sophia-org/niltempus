@@ -7,7 +7,7 @@ import subprocess as sp
 
 HERE = Path(__file__).resolve().parent
 SUITES = {
-    "tpolicy_signals": 3, "tscroller_navigation": 13, "tgap_layout": 11,
+    "tpolicy_signals": 3, "tscroller_navigation": 14, "tgap_layout": 11,
     "tcolumn_sizing": 9, "tscroller_ops": 5, "tpolicy_endpoint": 3,
     "twm_file_client": 3, "tfile_wire": 6, "tpolicy_wire": 11,
 }

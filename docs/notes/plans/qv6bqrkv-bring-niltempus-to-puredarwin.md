@@ -39,8 +39,9 @@ opening a window. Allow time for a 47-second idle check.
 The launcher builds a private copy of Hagia, substitutes `/wm` for
 `/hagia` in a temporary guest profile and calls Sophia's runner. It leaves
 the installed desktop, pins and original disk alone. The two-window check
-ends after focus, recovery and shutdown. Workspace changes, invalid
-projections and the other desktop roles remain follow-ups.
+ends after focus, recovery and shutdown. Use the [workspace check](#switch-workspaces)
+for the three-workspace run. Invalid projections and the other desktop
+roles remain follow-ups.
 
 ### Repeat on the full ARM64 image
 
@@ -84,6 +85,23 @@ The check compares ten complete frames. It checks the display positions
 of all three columns, including the one beyond the output edge, and
 requires the focused column to stay fully visible. Use `--check` for the
 original two-window control.
+
+### Switch workspaces
+
+Press 3 and Super+l to bring the red column into view. Super+2 and
+Super+3 each show an empty workspace. Super+1 should restore the red
+column with its gold border on the right. Repeat after pressing R on
+workspace 2.
+
+```sh
+~/.local/state/sophia-mini/puredarwin/session/start --workspace-check
+python3 -B tools/puredarwin/session.py --workspace-check --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+The check compares twelve complete frames and all three workspace
+indicators on every step. It ends by moving left twice and clicking
+the green column. Add `--minimal` to the Mini launcher to repeat the
+check on the smaller disk.
 
 ### Portable Session prerequisite
 

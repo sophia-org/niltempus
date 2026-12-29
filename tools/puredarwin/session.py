@@ -26,6 +26,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     checks = parser.add_mutually_exclusive_group()
     checks.add_argument("--scroll-check", action="store_true", help="add a third window and check scrolling")
+    checks.add_argument("--workspace-check", action="store_true", help="switch workspaces and restart on an empty one")
     checks.add_argument("--check", action="store_true", help="drive the guest via QMP and exit")
     images = parser.add_mutually_exclusive_group()
     images.add_argument("--full", type=Path, metavar="BUNDLE", help="prepared ARM64 virt-full guest")
@@ -38,7 +39,7 @@ def main():
         dest.mkdir()
         nim_build(args.hagia, dest, private_wm=True)
         wm = dest / "hagia"
-        if args.check or args.scroll_check:
+        if args.check or args.scroll_check or args.workspace_check:
             check_launch(wm)
         profile = dest / "desktop.kdl"
         original = (HERE / profile.name).read_text()
@@ -46,16 +47,16 @@ def main():
         if original.count(entry) != 1:
             raise ValueError("expected one guest WM entry")
         profile.write_text(original.replace(entry, 'window-manager "/wm"'))
-        if args.scroll_check:
+        if args.scroll_check or args.workspace_check:
             # Use the same guest and confinement checks as the two-window run.
             # Keep the desktop's policy expectations in this repository.
-            from scroll import check_scroll
+            from scroll import check_scroll, check_workspaces
             sys.path.insert(0, str(args.sophia / "tools/darwin"))
             from private_session import PrivateSession
             from puredarwin import run_wm
 
             session = PrivateSession(args.puredarwin, args.procage, args.kernel, wm, profile,
-                                     scenario=check_scroll)
+                                     scenario=check_workspaces if args.workspace_check else check_scroll)
             run_wm(session, args.full, checking=True)
             return
         image = ["--full", args.full.resolve(strict=True)] if args.full else []
