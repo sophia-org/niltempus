@@ -18,6 +18,30 @@ The [desktop decision](../decisions/ae6xvjl5-keep-the-niltempus-desktop-on-pured
 explains the choice of components. Check the [starting evidence](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md)
 before selecting source revisions.
 
+### Run the two-window demo
+
+Use an Apple silicon Mac with Nim 2.4.4 and the prerequisites in Sophia's
+`docs/puredarwin-vm.md`. Build the development kernel as described in
+Sophia's Procage plan. The pinned release kernel refuses the required
+grant. For the [tested revisions](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#protected-two-window-session),
+run from the Niltempus checkout with the five paths in this order.
+
+```sh
+python3 -B tools/puredarwin/session.py "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+python3 -B tools/puredarwin/session.py --check "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+Click a column or use Super+h and Super+l. The gold border follows
+focus. R replaces Hagia while Sophia keeps the scene. Escape or Return
+ends the guest. The second command checks the virtual display without
+opening a window. Allow time for a 47-second idle check.
+
+The launcher builds a private copy of Hagia, substitutes `/wm` for
+`/hagia` in a temporary guest profile and calls Sophia's runner. It leaves
+the installed desktop, pins and original disk alone. The two-window check
+ends after focus, recovery and shutdown. A third column, workspace
+changes, invalid projections and the other desktop roles remain follow-ups.
+
 ### Portable Session prerequisite
 
 Keep the Linux launcher and add host implementations behind the same
@@ -28,8 +52,9 @@ each new host. An ordinary application login cannot authorize a WM.
 Keep a missing host operation visible as a refusal.
 
 The [December controls](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#current-hagia-and-the-launch-boundary)
-reached this refusal on macOS and PureDarwin. Resolve it in Sophia before
-advancing to the layout checks.
+reached this refusal on macOS and PureDarwin. The private guest check
+now exercises a protected alternative. The installed launcher still
+needs its own qualification.
 
 ### Establish the controls
 

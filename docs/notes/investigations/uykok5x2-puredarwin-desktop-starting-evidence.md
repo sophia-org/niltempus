@@ -90,5 +90,51 @@ with the serial transcript, host output, policy and SHA-256 manifest.
 The sibling `control.log` records the repeat of all 12 frame comparisons,
 including two clicks and recovery after idle. No live login was involved.
 
-The missing evidence is a real protected WM launch and a committed
+That control stopped before a protected WM launch or a committed
 projection. See the [first experiment](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#first-experiment).
+
+
+## Protected two-window session
+
+The Mini passed the [two-window check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#run-the-two-window-demo)
+on December 29, 2026. The five arguments select these inputs.
+
+| Argument | Build |
+| --- | --- |
+| `SOPHIA` | `darwin/wm-session`, `74c30b60d`, Rust 1.101.0 with `experimental-private-wm-test` and the guest build flag |
+| `HAGIA` | `darwin/private-wm-stream`, `70f69d8`, Nim 2.4.4 with `-d:puredarwin -d:sophiaPrivateWm` and the private entropy library copy |
+| `PD` | PureDarwin `sandbox/single-program`, `5fce239`, strict SBPL compiler |
+| `PROCAGE` | `darwin/native-program-probe`, `2c8188c`, `puredarwin-probe` |
+| `KC` | Development ARM64 kernel collection from that PureDarwin revision |
+
+The C SDK came from Hagia's manifest at
+`331c4aa5a4bec4f17d2890932aff62fe652289e8`. The guest used Sophia's
+pinned minimal `v2026.12.1` disk in snapshot mode. The runner recorded
+these SHA-256 digests after staging. Build paths may affect binary hashes.
+
+```text
+Development kernel SHA256 d7ce119b2aeacff9343980a99fde51184618819c8c5e964a4f22d1eadc01b676
+wm SHA256 a39de2e94b7a968e1d9cb416648532bf048885b2b2dd1b7dc4c115c2dba59cf4
+desktop.kdl SHA256 ba75e804cbb33f3ddca4425e973fb215770d9d52519ecb661763e2e9e40ca43a
+payload SHA256 bd0c520d8ee5974a4717043c015c47a5367c73ef29f9c5a35221392fc79f74aa
+virt-frame SHA256 273e503ce2221569e68a983dcc1013f0d899bc2e84441b4966502f71deb38e03
+```
+
+On macOS, Hagia's layout and policy suites passed with the documented
+platform skips. The private build rejected a conflicting socket, an
+aliased relay and a standard I/O descriptor. Its only dynamic dependency
+was libSystem. In the headless guest, the Session worker admitted Hagia,
+committed the two columns, changed focus in both directions and admitted
+a replacement under a new launch.
+
+On the virtual head, the columns measured 308 × 344 at (8, 8) and
+(324, 8). All six 1280 × 800 frame comparisons passed, including keyboard
+input after 47 seconds idle, a click, restoration and a key after restart.
+Hagia requested a fresh cycle after reconciling its checkpoint. The
+runner required that refresh and the retirement of both launches.
+A separate Cocoa run kept the right column focused across two restarts
+and exited on Escape. QEMU supplied input in both runs.
+
+This is a private two-surface fixture. It leaves the installed session,
+application launch, desktop shell, login and lock untested. No desktop
+pins changed.

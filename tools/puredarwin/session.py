@@ -1,0 +1,48 @@
+"""Start a private Hagia session in Sophia's disposable ARM64 guest."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+from build import HERE, nim_build
+
+
+def check_launch(wm):
+    """Refuse ambiguous launches before opening any endpoint."""
+    for values, expected in [
+        ({"SOPHIA_WM_9P_SOCKET": "/unused"}, "cannot select a socket path"),
+        ({"PROBE_ROLE_FD": "3"}, "needs two distinct streams"),
+        ({"PROBE_ROLE_FD": "0"}, "must not name standard IO"),
+    ]:
+        child = subprocess.run([wm], env={"SOPHIA_LAUNCH_AUTH_FD": "3", **values},
+                               capture_output=True, text=True, timeout=5)
+        if child.returncode != 1 or expected not in child.stderr:
+            raise RuntimeError(f"expected {expected!r}, got {child.stderr!r}")
+    print("PASS  Conflicting socket, aliased channels and standard I/O refused", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="drive the guest via QMP and exit")
+    for name in ("sophia", "hagia", "puredarwin", "procage", "kernel"):
+        parser.add_argument(name, type=lambda arg: Path(arg).resolve(strict=True))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "bin"
+        dest.mkdir()
+        nim_build(args.hagia, dest, private_wm=True)
+        wm = dest / "hagia"
+        if args.check:
+            check_launch(wm)
+        profile = dest / "desktop.kdl"
+        original = (HERE / profile.name).read_text()
+        entry = 'window-manager "/hagia"'
+        if original.count(entry) != 1:
+            raise ValueError("expected one guest WM entry")
+        profile.write_text(original.replace(entry, 'window-manager "/wm"'))
+        subprocess.run([args.sophia / "tools/darwin/run", "wm-check" if args.check else "wm",
+                        args.puredarwin, args.procage, args.kernel, wm, profile], check=True)
+
+
+if __name__ == "__main__":
+    main()
