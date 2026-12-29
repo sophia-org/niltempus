@@ -144,6 +144,34 @@ directly. The [preview results](../investigations/uykok5x2-puredarwin-desktop-st
 cover rendering and input. The authenticated launcher still needs the
 shared pixel path described below.
 
+### Check Bemenu when the shell refuses access
+
+Run the real launcher against a refusing test peer on macOS and in
+a fresh overlay of the stock full ARM64 image. The check is headless.
+On the Mini run
+
+```sh
+~/.local/state/sophia-mini/puredarwin/shell/start
+```
+
+Elsewhere use the preview prerequisites, Python 3.12 or later and
+local clones of [Bemenu](https://github.com/sophia-org/bemenu)
+and the [C SDK](https://github.com/sophia-org/sophia-desktop-sdk-c).
+The runner exports two fixed revisions from Git, so each clone needs
+the relevant history. The current branches and desktop pins stay put.
+
+```sh
+python3 -B tools/puredarwin/launcher.py "$SOPHIA" "$BEMENU" "$SDK" "$KC" "$BUNDLE"
+```
+
+The peer must see a `shell` / `launcher` authentication request and
+refuse it. Bemenu must close both streams without retrying. On a second
+run, stop Bemenu with the request still pending. It must exit cleanly.
+The [results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#bemenu-shell-refusal)
+cover client behavior. Next, run the launcher under its own protected
+shell role and prove that Factotum admits the correct launch. Keep the
+window manager's authority separate.
+
 ### Portable Session prerequisite
 
 Keep the Linux launcher and add host implementations behind the same

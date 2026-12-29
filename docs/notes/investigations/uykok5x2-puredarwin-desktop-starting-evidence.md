@@ -341,3 +341,39 @@ keeps it at `~/.local/state/sophia-mini/puredarwin/menu/selection.png`.
 This leaves the revision 10 ring refusal unchanged. Super+Space, a
 Session-supplied catalog, protected presentation over the desktop,
 focus restoration and application launch still require a shell test.
+
+## Bemenu shell refusal
+
+On December 29, 2026, the [launcher check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#check-bemenu-when-the-shell-refuses-access)
+passed on the Mini and in QEMU on the stock full ARM64 guest. Crunch
+passed Bemenu's Linux `make check-sophia EXTRA_WARNINGS=-Werror` with
+its own SDK pin. The four-frame CPU preview also passed again.
+
+The Mac built [Bemenu 63fdce0](https://github.com/sophia-org/bemenu/commit/63fdce07cf3ed954c6577809490a6b8631c4a942)
+with [C SDK 331c4aa5](https://github.com/sophia-org/sophia-desktop-sdk-c/commit/331c4aa5a4bec4f17d2890932aff62fe652289e8)
+in a temporary directory. The Darwin service wakes `poll` through a
+pipe when it receives a stop signal. Its font scan starts at
+`/System/Library/Fonts`. The first trial linked Homebrew's HarfBuzz
+directly and dyld could not find `/usr/lib/libharfbuzz.0.dylib`.
+Linking only the libraries the launcher uses let the guest load its
+own dependencies.
+
+Sophia `15cc49b7f` ran the test through the full image's control hook.
+The test occupied the hook's `rust-launch` slot. The two unused probe
+files were empty. The SHA256 of `stock.qcow2` was
+`6c169e4aa17b7f928b3c0e92867e98d12476ae745cd7b937f4fa6402eb7998fe`.
+The guest launcher SHA256 was
+`83f8cafaf1a932a79af82a1f436ecb5963632306cc3295c9ba5f2c0109561fb3`.
+The peer SHA256 was
+`693b24e48c868c109f82f388bd18d62e2663d87b3bc0e465dddb9cf505b4f1c6`.
+
+The peer started `bemenu-sophia --serve` with a private shell socket
+and an inherited relay. It saw both 9P2000.L version exchanges, a walk
+to the relay's `rpc` file and a shell `Tauth` naming `launcher`. On
+`EACCES` the process exited with status 1. Neither stream carried
+another request and no new connection arrived. On a fresh launch the
+peer sent SIGTERM during authentication. Bemenu exited with status 0.
+
+The peer supplied the relay responses. It issued no credentials.
+This leaves positive Factotum admission, confinement, the portable
+image path, focus and catalog activation untested by this check.

@@ -19,6 +19,13 @@ def build(repo):
     pin = json.loads((HERE.parents[1] / "flake.lock").read_text())["nodes"]["bemenu"]["locked"]["rev"]
     if sp.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip() != pin:
         raise ValueError(f"expected Niltempus's Bemenu revision {pin}")
+    compile_menu(repo, "menu", [HERE / "menu.c"])
+    guest_libraries("menu")
+    print(f"Bemenu {pin}, menu SHA256 {hashlib.sha256(Path('menu').read_bytes()).hexdigest()}", flush=True)
+    return Path("menu")
+
+
+def compile_menu(repo, executable, extra):
     lib = repo / "lib"
     sources = [lib / f"{name}.c" for name in
                ("filter", "item", "library", "list", "menu", "vim", "util", "3rdparty/cdl")]
@@ -28,19 +35,20 @@ def build(repo):
     sp.run(["clang", "-arch", "arm64", "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror",
             "-Wno-unknown-warning-option", "-D_DARWIN_C_SOURCE", "-I", lib,
             '-DBM_VERSION="guest"', '-DBM_PLUGIN_VERSION="guest"', '-DINSTALL_LIBDIR="/usr/lib"',
-            *shlex.split(flags), HERE / "menu.c", *sources, "-lpangocairo-1.0", "-lpango-1.0",
-            "-lcairo", "-lgobject-2.0", "-lglib-2.0", "-lfontconfig", "-lz", "-o", "menu"], check=True)
+            *shlex.split(flags), *sources, *extra, "-lpangocairo-1.0", "-lpango-1.0",
+            "-lcairo", "-lgobject-2.0", "-lglib-2.0", "-lfontconfig", "-lz", "-o", executable], check=True)
+
+
+def guest_libraries(executable):
     # Use the libraries already in virt-full. Only edit the temporary executable.
     changes = []
-    for row in sp.check_output(["otool", "-L", "menu"], text=True).splitlines()[1:]:
+    for row in sp.check_output(["otool", "-L", executable], text=True).splitlines()[1:]:
         path = Path(row.strip().split(" (compatibility version")[0])
         if path.parent != Path("/usr/lib"):
             changes.extend(["-change", path, Path("/usr/lib") / path.name])
     if changes:
-        sp.run(["install_name_tool", *changes, "menu"], check=True)
-        sp.run(["codesign", "-f", "-s", "-", "menu"], check=True)
-    print(f"Bemenu {pin}, menu SHA256 {hashlib.sha256(Path('menu').read_bytes()).hexdigest()}", flush=True)
-    return Path("menu")
+        sp.run(["install_name_tool", *changes, executable], check=True)
+        sp.run(["codesign", "-f", "-s", "-", executable], check=True)
 
 
 def read_pixels(ppm):
