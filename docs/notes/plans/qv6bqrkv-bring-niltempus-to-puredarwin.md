@@ -168,9 +168,34 @@ The peer must see a `shell` / `launcher` authentication request and
 refuse it. Bemenu must close both streams without retrying. On a second
 run, stop Bemenu with the request still pending. It must exit cleanly.
 The [results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#bemenu-shell-refusal)
-cover client behavior. Next, run the launcher under its own protected
-shell role and prove that Factotum admits the correct launch. Keep the
-window manager's authority separate.
+cover client behavior. Check the successful attach separately.
+
+### Authenticate the protected launcher
+
+On the Mini run
+
+```sh
+~/.local/state/sophia-mini/puredarwin/shell/attach/start
+```
+
+Elsewhere use the same clones as the refusal test and the full guest
+build prerequisites. Use Sophia `962c10f3b` or later, PureDarwin
+`5fce239` and the Procage fork at `2c8188c`. The development guest
+uses the single-program sandbox. Set `KC` to its kernel collection.
+
+```sh
+python3 -B tools/puredarwin/attach.py "$SOPHIA" "$BEMENU" "$SDK" "$PD" "$PROCAGE" "$KC" "$BUNDLE"
+```
+
+The owner starts Bemenu's headless login check twice on each system.
+It must verify the Factotum principal and generation, see the first
+authenticated walk to `api` and revoke each registration. The second
+launch must reject the old authority. A guest code-signing error fails
+the run. See the [results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#protected-launcher-login).
+
+The next test needs a shell export that can answer the `api` walk.
+Check negotiation and the portable CPU image path before adding the
+shortcut or catalog actions.
 
 ### Portable Session prerequisite
 

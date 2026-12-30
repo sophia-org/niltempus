@@ -10,7 +10,7 @@ import tempfile
 
 from menu import compile_menu, guest_libraries
 
-BEMENU = "63fdce07cf3ed954c6577809490a6b8631c4a942"
+BEMENU = "1db9565285986595aa41405715e820e1a465557e"
 SDK = "331c4aa5a4bec4f17d2890932aff62fe652289e8"
 PASSED = b"Bemenu shell/launcher Tauth refused, no retry, stop passed"
 
@@ -23,15 +23,21 @@ def export(repo, revision, dest, *paths):
             tree.extractall(dest, filter="data")
 
 
-def build(bemenu, sdk):
+def prepare(bemenu, sdk, test):
     # Neither checkout is modified. The launcher uses relative SDK includes.
-    export(bemenu, BEMENU, ".", "lib", "tests/sophia/launcher.c")
+    export(bemenu, BEMENU, ".", "lib", test)
     source = Path("vendor/sophia-desktop-sdk/source")
     export(sdk, SDK, source, "GNUmakefile", "src")
     output = Path.cwd() / "build"
     libs = [output / f"libsophia-{name}.a" for name in ("desktop", "9p")]
     sp.run(["make", "-s", "-j2", "-C", source, "WITH_IPC=0", f"BUILD={output}",
             "CFLAGS=-arch arm64 -O2 -fPIC", *libs], check=True)
+    print(f"Bemenu {BEMENU}, C SDK {SDK}", flush=True)
+    return libs
+
+
+def build(bemenu, sdk):
+    libs = prepare(bemenu, sdk, "tests/sophia/launcher.c")
     renderer = Path("lib/renderers/sophia")
     compile_menu(Path("."), "bemenu-sophia",
                  [renderer / "main.c", renderer / "view.c", renderer / "catalog.c",
@@ -39,7 +45,6 @@ def build(bemenu, sdk):
     sp.run(["clang", "-arch", "arm64", "-std=c99", "-D_DARWIN_C_SOURCE", "-O2",
             "-Wall", "-Wextra", "-Werror", "tests/sophia/launcher.c", "-o", "launcher-test"],
            check=True)
-    print(f"Bemenu {BEMENU}, C SDK {SDK}", flush=True)
 
 
 class Refusal:

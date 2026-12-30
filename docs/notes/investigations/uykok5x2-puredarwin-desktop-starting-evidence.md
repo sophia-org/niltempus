@@ -377,3 +377,36 @@ peer sent SIGTERM during authentication. Bemenu exited with status 0.
 The peer supplied the relay responses. It issued no credentials.
 This leaves positive Factotum admission, confinement, the portable
 image path, focus and catalog activation untested by this check.
+
+## Protected launcher login
+
+On December 29, 2026, the [protected check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#authenticate-the-protected-launcher)
+passed on macOS and the full ARM64 development guest. Sophia
+`962c10f3b` launched [Bemenu's headless client](https://github.com/sophia-org/bemenu/commit/1db9565285986595aa41405715e820e1a465557e)
+with the C SDK at `331c4aa5`. The development kernel and compiler came
+from PureDarwin `5fce239` and the guest launcher from Procage `2c8188c`.
+
+The client shares `files_login.c` with `bemenu-sophia --serve`. The
+test entry point takes two private streams instead of a socket path.
+The Session fixture starts the child with only the metadata shell role.
+Its 9P server saw the first walk to `api` on the authenticated root.
+Factotum confirmed a fresh launch on restart. The owner retired both
+launches and refused stale access. The full executable still passed
+the separate refusal test on macOS and the stock guest.
+
+An earlier headless build linked the graphics libraries. The Mac
+verified its signature, but the guest reported `cs_invalid_page`.
+Changing the signing page size and linking directly against guest
+library names both reproduced the warning. The final headless build
+uses only libSystem and the static SDK. No signing warning appeared.
+This leaves the cause in the graphics build open.
+
+| Artifact | SHA256 |
+| --- | --- |
+| Headless client | `f2db5cca5aa906e5a6a7b4e43277c87f3aadf6b5ad24e3ebc05b66e1917b0719` |
+| Mac owner | `b1c5429f3a65a13d6fb88f205e1e4e9bd3bec1e2492a096f6dd692ff0d032ca7` |
+| Guest owner | `40dabbe7e7d4687e66a5ebdbbb5b274e899c5c68532e2250b8b4760edde25c66` |
+
+The test root has no `api` file. It proves authentication through the
+first request. Shell negotiation, protected menu pixels, input and
+catalog activation remain open. The desktop pins have not changed.

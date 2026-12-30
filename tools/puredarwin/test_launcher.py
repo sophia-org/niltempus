@@ -1,6 +1,7 @@
-"""Require one complete report from the refusing shell peer."""
+"""Check refusal and protected launch reports from the serial console."""
 import unittest
 
+from attach import Attach
 from launcher import PASSED, Refusal
 
 
@@ -12,6 +13,17 @@ class LauncherLog(unittest.TestCase):
         for log in (b"EXIT=0", PASSED[:-1], b"unexpected " + PASSED, PASSED + b"\n" + PASSED):
             with self.subTest(log=log), self.assertRaises(ValueError):
                 Refusal().check(log)
+
+
+class ProtectedLog(unittest.TestCase):
+    def test_fresh_launch_after_retirement(self):
+        steps = [b"SHELL admitted 1 api", b"SHELL retired 1",
+                 b"SHELL admitted 2 api", b"SHELL retired 2"]
+        Attach().check(b"\r\r\nservice startup\r\r\n".join(steps))
+        for bad in (steps[:-1], steps + steps, steps[::-1], steps[:2] * 2,
+                    steps + [b"CODE SIGNING: cs_invalid_page"]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                Attach().check(b"\n".join(bad))
 
 
 if __name__ == "__main__":
