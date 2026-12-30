@@ -478,3 +478,14 @@ refusal test on macOS and the stock guest.
 The protected check still ends before painting. The standalone CPU
 preview exercises the raster separately. Neither run establishes
 protected pixel delivery, keyboard focus or activation.
+
+## Policy over 9P on the full guest
+
+2026-12-30. The [private policy check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#check-hagia-policy-over-9p)
+passed on the existing full ARM64 development guest. The stock control
+refused the unsupported launch. Both Hagia processes activated policy
+and the four display readbacks matched. Focus went left, right, right,
+left across startup, Super+l, replacement and Super+h. With no checkpoint
+Hagia placed the columns at x coordinates 0 and 316 after replacement,
+then 8 and 324 after Super+h. Session retained scene focus. A fresh
+process does not imply a reset scene.

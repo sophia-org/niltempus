@@ -46,7 +46,7 @@ def sophia_build(repo, dest):
     (dest / "policy.kdl").write_text(policy + "\n")
 
 
-def nim_build(repo, dest, *, private_wm=False, rejection_peer=False):
+def nim_build(repo, dest, *, private_wm=False, rejection_peer=False, policy_9p=False):
     info = json.loads(output("nim", "dump", "--hints:off", "--dump.format:json", "-",
                              cwd=repo, input=""))
     if info["version"] != "2.4.4":
@@ -74,6 +74,8 @@ def nim_build(repo, dest, *, private_wm=False, rejection_peer=False):
                    check_failure=HERE / "check_failure.nim")
     if private_wm:
         flags.append("-d:sophiaPrivateWm")
+        if policy_9p:
+            flags.append("-d:sophiaPolicy9p")
         sources = {"hagia": HERE / "rejection_peer.nim" if rejection_peer else sources["hagia"]}
     for name, source in sources.items():
         extra = ["--passC:-Dgetentropy=test_entropy_error"] if name == "check_failure" else []

@@ -303,3 +303,21 @@ The WM experiment can proceed independently. An X11 probe can run as soon
 as the guest has the necessary libraries and X server. PureDarwin's
 [backend selector](https://github.com/PureDarwin/PureDarwin/blob/main/src/Frameworks/WindowServer/rpc_select.c)
 shows how to select X11. It does not establish application compatibility.
+
+## Check Hagia policy over 9P
+
+Use the full bundle and paired Sophia and Hagia checkouts that support the
+private policy file. Run from the Niltempus checkout.
+
+```sh
+python3 -B tools/puredarwin/session.py --policy-check --full "$BUNDLE" \
+    "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+This mode adds `-d:sophiaPolicy9p` to the private Hagia build. It checks
+conflicting launch settings on the host, stock kernel refusal and two
+protected launches in the development guest. Each Hagia reads its policy
+from the authenticated WM root. Neither receives a candidate path or
+checkpoint directory. Check the column dimensions, gap, focus and display
+readback before and after replacement. Use `--check` for exact recovery
+from a file checkpoint.
