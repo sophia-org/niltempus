@@ -556,3 +556,11 @@ and retired 24 processes. The test used no seat, guest or live desktop.
 | --- | --- |
 | Linux Hagia | `7639976a5e50949c789b83ef95f9748d4e08f9b57540907d0ed5b870b51599b3` |
 | Profile with temporary executable path | `82069cbf2cb4c90f5314a5cd3d5774f615fe9ea6cd665f0eab68df5cda5ef79b` |
+
+Bean-void passed twelve pairs first with the Crunch binaries and then
+with its own build of Sophia `a44283666`. Rebuilding Hagia on Crunch
+against C SDK `aef70c9` gave the same binary hash. The second Bean-void
+profile, with its own temporary WM path, had SHA-256
+`f93ab8cf8187ebd608cedb4d2eded312144ee8c3c55713860be9ef023ac06f90`.
+Use `umask 077` before creating the profile and binary. The test on
+WSL2 correctly refused group-writable inputs.

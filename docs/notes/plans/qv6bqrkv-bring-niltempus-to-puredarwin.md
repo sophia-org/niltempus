@@ -347,8 +347,8 @@ See the [guest results](../investigations/uykok5x2-puredarwin-desktop-starting-e
 
 ## Compare the same Hagia launch on Linux
 
-Use the private branches of Sophia `9d997ce04`, Hagia `8f648b5`
-and C SDK `c31a9a0` or compatible revisions. Set `SOPHIA`, `HAGIA` and
+Use the private branches of Sophia `a44283666`, Hagia `8f648b5`
+and C SDK `aef70c9` or compatible revisions. Set `SOPHIA`, `HAGIA` and
 `C_SDK` to absolute checkout paths. Use an ordinary user on Crunch or a
 matching x86-64 Linux host with Landlock ABI 6 or later, seccomp,
 procfs, pidfds, Bubblewrap and the same glibc layout in `/usr/lib`.
@@ -357,6 +357,7 @@ Start in the Niltempus checkout.
 ```sh
 (
     set -eu
+    umask 077
     run=$(mktemp -d)
     trap 'rm -rf -- "$run"' EXIT
     (cd "$HAGIA" && nim c --hints:off --path:src \
