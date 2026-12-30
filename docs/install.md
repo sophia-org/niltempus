@@ -15,6 +15,50 @@ Nix store. A change to one component rebuilds that component and the small
 derivation that lays out the release; with nothing to compile it takes about
 ten seconds.
 
+## Compare the private Linux WM launchers
+
+The three experimental packages in [wm-trial.nix](../nix/wm-trial.nix)
+pin the same Sophia, Hagia, Lom, Bemenu and Kleis sources. The ordinary
+`desktop` and `desktop-dock` still use `flake.lock`. Build from a clean
+commit on x86-64 Linux.
+
+```sh
+native=$(nix build .#desktop-wm-native --no-link --print-out-paths)
+control=$(nix build .#desktop-wm-control --no-link --print-out-paths)
+fallback=$(nix build .#desktop-wm-fallback --no-link --print-out-paths)
+tools/check_wm_releases.sh "$native" "$control" "$fallback"
+```
+
+The check stages all three store paths under a private installation
+prefix. It verifies the files, login entry, selected WM and rollback.
+It leaves the host's greeter and installed releases alone.
+
+| Package | WM | Session option |
+| --- | --- | --- |
+| `desktop-wm-native` | `hagia-private` | `--wm-launch=native` |
+| `desktop-wm-control` | Same private binary | `--wm-launch=private-bubblewrap` |
+| `desktop-wm-fallback` | Ordinary Hagia | None |
+
+Both private variants use the ordinary Hagia executable to check policy.
+The session starts a second executable, `hagia-private`, with no arguments.
+It reads its policy and checkpoint over the inherited 9P stream. The
+sealed `share/sophia-niltempus-desktop/wm-launch` file records the launch
+choice and the private checkpoint SDK. The manifest's C SDK entry describes
+the ordinary executable. The native launcher uses the host glibc interpreter,
+libc and libm. Other desktop processes still use their normal launchers.
+
+Keep a known working release available. For an attended trial, use
+`tools/desktop install "$native"` on a spare system with the login and lock
+configuration in place. The daily profile expects Kitty with its
+`kitten` helper, the configured browser, an installed application catalog
+and private Lom and Kleis configuration files. This Sophia revision
+also checks for `xterm` at startup. Each application listed in the
+catalog must have a matching registration. Check the input guard, launcher, two terminals,
+WM restart, lock, rejected and successful unlock, logout and a second
+login. Use Ctrl+Alt+Shift+R to restart the WM. The private launchers
+refuse live profile reload. Repeat with the control, then restore the
+ordinary release. Switching launchers requires a new session.
+
 ## Qualified variants
 
 The default and dock keep their locked Sophia, ordinary Lom, profile and

@@ -41,7 +41,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, crane, rust-overlay, sophia, hagia, narthex, lom, bemenu, kleis, provlita }:
+  outputs = inputs@{ self, nixpkgs, crane, rust-overlay, sophia, hagia, narthex, lom, bemenu, kleis, provlita }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs {
@@ -73,35 +73,40 @@
         cargoArtifacts = craneLib.buildDepsOnly xtaskArgs;
       });
 
-      hagiaPackage = hagia.packages.${system}.default;
       narthexPackage = narthex.packages.${system}.default;
       provlitaPackage = import ./nix/provlita.nix {
         inherit pkgs craneLib;
         source = provlita;
         vulkanLoader = lom.packages.${system}.vulkan-loader;
       };
-      sdk = "${hagia}/vendor/sophia-desktop-sdk";
-      sdkRevision = (builtins.fromJSON (builtins.readFile "${sdk}/manifest.json")).revision;
       revision = input: input.rev or (throw "${input} has uncommitted changes; commit them to build the desktop");
 
       # The release is named by every locked input's content and commit,
       # which the manifest records: one name is always one release, and any
       # change, even a new commit of the same tree, names a new one. The
       # profile names the components by their installed paths under it.
-      desktopFor = { withDock ? false, drawHost ? null, panel ? null }: let
+      desktopFor = { withDock ? false, drawHost ? null, panel ? null, sources ? inputs, wmTrial ? null }: let
+      inherit (sources) hagia bemenu kleis;
+      hagiaPackage = hagia.packages.${system}.default;
+      wm = if wmTrial == null then "hagia" else "hagia-private";
+      wmBinary = if wmTrial == null then "${hagiaPackage}/bin/hagia" else wmTrial.binary;
+      sdk = "${hagia}/vendor/sophia-desktop-sdk";
+      sdkRevision = (builtins.fromJSON (builtins.readFile "${sdk}/manifest.json")).revision;
       qualified = panel != null;
-      host = if qualified then panel.host else if drawHost != null then drawHost else sophia;
-      bar = if qualified then panel.lom else lom;
-      sophiaPackage = if qualified then panel.package else host.packages.${system}.sophia;
+      host = if qualified then panel.host else if drawHost != null then drawHost else sources.sophia;
+      bar = if qualified then panel.lom else sources.lom;
+      sophiaPackage = if wmTrial != null then wmTrial.package
+        else if qualified then panel.package else host.packages.${system}.sophia;
       # Only the paired variant enables the lean frame transaction at login.
-      repo = if !qualified then self else pkgs.runCommand "panel-launcher" {} ''
+      repo = if wmTrial != null then wmTrial.repo else if !qualified then self else pkgs.runCommand "panel-launcher" {} ''
         cp -r ${self} "$out"
         chmod -R u+w "$out/tools/installed"
         substituteInPlace "$out/tools/installed/sophia-niltempus-desktop-session" \
           --replace-fail '"--wm-transport=9p2000.L" "$@"' \
           '"--wm-transport=9p2000.L" --experimental-native-frame-transaction --experimental-native-frame-terminal-only --experimental-native-frame-lean "$@"'
       '';
-      variant = if qualified then "panel-${panel.identity}" else if drawHost != null then "draw" else "";
+      variant = if wmTrial != null then wmTrial.identity
+        else if qualified then "panel-${panel.identity}" else if drawHost != null then "draw" else "";
       releaseId = "niltempus-" + builtins.substring 0 20 (builtins.hashString "sha256"
         (lib.concatMapStringsSep "\n" (input: "${input.narHash} ${revision input}")
           ([ self host hagia narthex bar bemenu kleis ] ++ lib.optional withDock provlita) + variant));
@@ -120,7 +125,7 @@
       dockConfig = pkgs.writeText "provlita-config.kdl" (builtins.readFile ./profiles/provlita.kdl);
       dockSource = pkgs.writeText "provlita-source" "${revision provlita}\n";
       profile = pkgs.replaceVars profileTemplate ({
-        hagia = "${installed}/hagia";
+        hagia = "${installed}/${wm}";
         lom = "${installed}/lom";
         bemenu = "${installed}/bemenu-sophia";
         kleis = "${installed}/kleis";
@@ -162,7 +167,7 @@
         printf '#!${pkgs.bash}/bin/sh\nset -eu\ntest "$#" = 1\nexec %s config check --config="$1"\n' "$hagia" > check/policy-checker
         chmod 0755 check/policy-checker
         sed -E \
-          -e "s|${installed}/hagia|$hagia|" \
+          -e "s|${installed}/${wm}|${wmBinary}|" \
           -e "s|${installed}/lom|${components.lom}|" \
           -e "s|${installed}/bemenu-sophia|${components.bemenu-sophia}|" \
           -e "s|${installed}/kleis|${components.kleis}|g" \
@@ -174,7 +179,7 @@
           exit 1
         fi
         ${sophiaPackage}/bin/sophia config check-session-profile \
-          --desktop-profile=$PWD/check/desktop.kdl --default-wm=$hagia \
+          --desktop-profile=$PWD/check/desktop.kdl --default-wm=${wmBinary} \
           --policy-checker=$PWD/check/policy-checker | tee check/preflight.log
         test "$(grep '^sophia_session_profile_preflight ' check/preflight.log)" \
           = "sophia_session_profile_preflight schema=1 status=accepted policy=validated"
@@ -198,6 +203,7 @@
           --profile=${hagia}/examples/config/default.kdl \
           --c-sdk=${sdk} --c-sdk-rev=${sdkRevision} \
           --verifier-interpreter=${pkgs.bash}/bin/bash \
+          ${lib.optionalString (wmTrial != null) wmTrial.files} \
           ${lib.optionalString qualified panel.files} \
           --file=target/release/lom=${components.lom} \
           --file=target/release/bemenu-sophia=${components.bemenu-sophia} \
@@ -225,6 +231,6 @@
         inherit xtask desktop desktop-dock;
         provlita = provlitaPackage;
         default = desktop;
-      };
+      } // import ./nix/wm-trial.nix { inherit self desktopFor system pkgs lib; };
     };
 }
