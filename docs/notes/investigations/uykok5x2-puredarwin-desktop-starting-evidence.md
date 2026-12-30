@@ -489,3 +489,39 @@ left across startup, Super+l, replacement and Super+h. With no checkpoint
 Hagia placed the columns at x coordinates 0 and 316 after replacement,
 then 8 and 324 after Super+h. Session retained scene focus. A fresh
 process does not imply a reset scene.
+
+## Checkpoint over 9P on the full guest
+
+2026-12-30. The [two recovery checks](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#recover-hagia-over-9p)
+ran on Apple silicon under QEMU with the full ARM64 bundle. Both stock
+boots compiled a sandbox profile and refused the unsupported grant.
+The protected launches used the existing development kernel from
+`5fce239`, PureDarwin `b6c30b345a` and Procage `95702b79db`.
+Sophia `04bbb48def` and Hagia `de634da711` used the
+private C SDK fixture `c31a9a00a6`. The guest
+build used Nim 2.4.4 with `puredarwin`, `sophiaPrivateWm`, `sophiaPolicy9p`,
+`sophiaCheckpoint9p` and the explicit `sophiaCheckpointSdk` checkout.
+
+All 12 workspace frames matched. Hagia restarted on empty workspace 2.
+Super+1 returned to the three columns at x = −308, 8 and 324, with focus
+on the right. Super+h twice scrolled back and a click focused the middle
+column. The rejection peer made an invalid proposal in cycle 3. No save
+was recorded for it. The replacement restored x = 8, 324 and 640 and
+middle focus until a fresh Super+l. All five frames matched. Both runs
+retired both launches and exited successfully.
+
+The policy-only and file-backed rejection controls passed separately.
+Only the WM restarted. Persistence across Session exit, physical input
+and stock kernel enforcement remain open.
+
+| Artifact | SHA256 |
+| --- | --- |
+| Stock disk | `6c169e4aa17b7f928b3c0e92867e98d12476ae745cd7b937f4fa6402eb7998fe` |
+| Development disk | `97ad0ca8af6266ac7397254c58cac5f56493c7c03d7fc51048afc8af5324bc97` |
+| Development kernel | `d7ce119b2aeacff9343980a99fde51184618819c8c5e964a4f22d1eadc01b676` |
+| Channel profile | `15198f10113d90ae21769bf68abd398b9f6b699bbf97b072097906a5ebf96a69` |
+| Desktop profile | `ba75e804cbb33f3ddca4425e973fb215770d9d52519ecb661763e2e9e40ca43a` |
+| Hagia | `3234348fe1d2d45b84bd9f516270475401de10defd432d52e4c13c4d6445b5e6` |
+| Rejection peer | `06e91f70b8ce13adbcb6ddc2965e9475b7beb6436a551c53a84549c00f5a0719` |
+| Session payload | `6f2540136cd1fc18b3eb9e688d2da81e91d4296023cbbf172c49e9759c8b093b` |
+| Display bridge | `a42d0f8c2257077fcd5a499d6736fcd589eac914102b86a818b367efe0e56b7d` |

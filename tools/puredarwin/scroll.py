@@ -68,12 +68,25 @@ def check_workspaces(press, click, frame):
     print("PASS  Empty workspaces, restart, restored scroll and focus", flush=True)
 
 
-def check_rejection(press, click, frame):
+def reject_scroll(press, frame):
     expect(frame, 1, 1, (0, 1), 0, 0)
     press("3")
     expect(frame, 1, 2, COLUMNS, 0, 2)
     press("meta_l", "l")
     expect(frame, 1, 3, COLUMNS, 0, 2, rejected=True)
+
+
+def check_rejected_restart(press, click, frame):
+    reject_scroll(press, frame)
+    press("r")
+    expect(frame, 2, 2, COLUMNS, 0, 2)
+    press("meta_l", "l")
+    expect(frame, 2, 3, COLUMNS, 1, 1)
+    print("PASS  Rejected scroll omitted from the replacement checkpoint", flush=True)
+
+
+def check_rejection(press, click, frame):
+    reject_scroll(press, frame)
     press("meta_l", "l")
     expect(frame, 1, 4, COLUMNS, 1, 1)
     press("r")

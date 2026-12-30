@@ -48,9 +48,21 @@ def check_policy(press, click, frame):
     print("PASS  Policy over 9P on two fresh launches", flush=True)
 
 
+def fixture_sdk(path):
+    root = Path(path).resolve()
+    if not all((root / "src/wm_session" / f"fixture_checkpoint.{ext}").is_file()
+               for ext in ("c", "h")):
+        raise argparse.ArgumentTypeError("expected a C SDK checkout with the private WM checkpoint fixture")
+    return root
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     checks = parser.add_mutually_exclusive_group()
+    checks.add_argument("--checkpoint-check", type=fixture_sdk,
+                        metavar="C_SDK", help="restore a private checkpoint over the same WM connection")
+    checks.add_argument("--checkpoint-rejection-check", type=fixture_sdk,
+                        metavar="C_SDK", help="restart immediately after a rejected projection")
     checks.add_argument("--policy-check", action="store_true", help="read policy over 9P without any file grants")
     checks.add_argument("--scroll-check", action="store_true", help="add a third window and check scrolling")
     checks.add_argument("--workspace-check", action="store_true", help="switch workspaces and restart on an empty one")
@@ -62,17 +74,20 @@ def main():
     for name in ("sophia", "hagia", "puredarwin", "procage", "kernel"):
         parser.add_argument(name, type=lambda arg: Path(arg).resolve(strict=True))
     args = parser.parse_args()
-    if args.policy_check and not args.full:
-        parser.error("--policy-check requires --full BUNDLE")
+    checkpoint_sdk = args.checkpoint_check or args.checkpoint_rejection_check
+    reject = args.rejection_check or bool(args.checkpoint_rejection_check)
+    policy_9p = args.policy_check or bool(checkpoint_sdk)
+    if policy_9p and not args.full:
+        parser.error("private 9P resource checks require --full BUNDLE")
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / "bin"
         dest.mkdir()
-        nim_build(args.hagia, dest, private_wm=True, rejection_peer=args.rejection_check,
-                  policy_9p=args.policy_check)
+        nim_build(args.hagia, dest, private_wm=True, rejection_peer=reject,
+                  policy_9p=policy_9p, checkpoint_sdk=checkpoint_sdk)
         wm = dest / "hagia"
-        custom = args.policy_check or args.scroll_check or args.workspace_check or args.rejection_check
+        custom = policy_9p or args.scroll_check or args.workspace_check or args.rejection_check
         if args.check or custom:
-            check_launch(wm, args.policy_check)
+            check_launch(wm, policy_9p)
         profile = dest / "desktop.kdl"
         original = (HERE / profile.name).read_text()
         entry = 'window-manager "/hagia"'
@@ -82,18 +97,19 @@ def main():
         if custom:
             # Use the same guest and confinement checks as the two-window run.
             # Keep the desktop's policy expectations in this repository.
-            from scroll import check_rejection, check_scroll, check_workspaces
+            from scroll import check_rejected_restart, check_rejection, check_scroll, check_workspaces
             sys.path.insert(0, str(args.sophia / "tools/darwin"))
             from private_session import PrivateSession
             from puredarwin import run_wm
 
-            scenario = check_workspaces if args.workspace_check else check_scroll
-            if args.rejection_check:
-                scenario = check_rejection
+            scenario = check_workspaces if args.workspace_check or args.checkpoint_check else check_scroll
+            if reject:
+                scenario = check_rejected_restart if checkpoint_sdk else check_rejection
             if args.policy_check:
                 scenario = check_policy
             session = PrivateSession(args.puredarwin, args.procage, args.kernel, wm, profile,
-                                     scenario=scenario, policy_9p=args.policy_check)
+                                     scenario=scenario, policy_9p=policy_9p,
+                                     checkpoint_9p=bool(checkpoint_sdk))
             run_wm(session, args.full, checking=True)
             return
         image = ["--full", args.full.resolve(strict=True)] if args.full else []

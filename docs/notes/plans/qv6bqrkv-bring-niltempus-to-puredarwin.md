@@ -321,3 +321,26 @@ from the authenticated WM root. Neither receives a candidate path or
 checkpoint directory. Check the column dimensions, gap, focus and display
 readback before and after replacement. Use `--check` for exact recovery
 from a file checkpoint.
+
+## Recover Hagia over 9P
+
+Use the same full ARM64 bundle and the paired private builds. Set
+`C_SDK` to a separate C SDK checkout at
+`c31a9a00a694d00931cedbebb89ea5d5c170d129`. These two tests opt into that
+SDK's uninstalled checkpoint extension. Leave the vendored SDK intact.
+
+```sh
+python3 -B tools/puredarwin/session.py --checkpoint-check "$C_SDK" \
+    --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+python3 -B tools/puredarwin/session.py --checkpoint-rejection-check "$C_SDK" \
+    --full "$BUNDLE" "$SOPHIA" "$HAGIA" "$PD" "$PROCAGE" "$KC"
+```
+
+The first run restarts Hagia on empty workspace 2 and returns to the
+scrolled workspace. The second uses a disposable peer that changes the
+first action's surface generation. Restart immediately after rejection.
+Require the last committed layout until a new Super+l. Both scenarios
+check workspace indicators, geometry, focus, display readback and
+retirement. Neither grants a host path for the policy or checkpoint.
+Keep `--policy-check` and the file-based `--rejection-check` as controls.
+See the [guest results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#checkpoint-over-9p-on-the-full-guest).
