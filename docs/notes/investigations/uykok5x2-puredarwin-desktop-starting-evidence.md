@@ -525,3 +525,16 @@ and stock kernel enforcement remain open.
 | Rejection peer | `06e91f70b8ce13adbcb6ddc2965e9475b7beb6436a551c53a84549c00f5a0719` |
 | Session payload | `6f2540136cd1fc18b3eb9e688d2da81e91d4296023cbbf172c49e9759c8b093b` |
 | Display bridge | `a42d0f8c2257077fcd5a499d6736fcd589eac914102b86a818b367efe0e56b7d` |
+
+## Linux WM control
+
+2026-12-30. The [Linux comparison](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#compare-the-same-hagia-launch-on-linux)
+passed on Crunch with Sophia `b458c59290`, Hagia `8f648b5` and C SDK
+`c31a9a0`. GCC needed a const vector of names in the single-name walk.
+The updated binding passed the full ARM64 guest recovery check again.
+
+In twelve headless runs the private 9P service carried all 60 checkpoints.
+The replacement restored columns at x = −308, 8 and 324 with focus on the
+right and a byte-identical frame. In 20 of the 24 retirements Hagia logged
+a stale pending read after Session began revocation. All 24 launches had
+live authority before that point. Bubblewrap provided Linux isolation.

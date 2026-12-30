@@ -344,3 +344,34 @@ check workspace indicators, geometry, focus, display readback and
 retirement. Neither grants a host path for the policy or checkpoint.
 Keep `--policy-check` and the file-based `--rejection-check` as controls.
 See the [guest results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#checkpoint-over-9p-on-the-full-guest).
+
+## Compare the same Hagia launch on Linux
+
+Use a Linux checkout with the private Sophia WM test, Hagia `8f648b5`
+and C SDK `c31a9a0` or compatible revisions. Set `SOPHIA`, `HAGIA` and
+`C_SDK` to absolute checkout paths. Start in the Niltempus checkout.
+
+```sh
+(
+    set -eu
+    run=$(mktemp -d)
+    trap 'rm -rf -- "$run"' EXIT
+    (cd "$HAGIA" && nim c --hints:off --path:src \
+        -d:sophiaPrivateWm -d:sophiaPolicy9p -d:sophiaCheckpoint9p \
+        -d:sophiaCheckpointSdk="$C_SDK" --nimcache:"$run/cache" \
+        --out:"$run/wm" src/hagia.nim)
+    sed "s|window-manager \"/hagia\"|window-manager \"$run/wm\"|" \
+        tools/puredarwin/desktop.kdl > "$run/profile.kdl"
+    cd "$SOPHIA"
+    export SOPHIA_PRIVATE_PROFILE="$run/profile.kdl"
+    export SOPHIA_PRIVATE_ACTION=focus-column-next
+    cargo-slot sophia cargo test --locked --offline -p sophia-session --lib \
+        --all-features private_linux_wm -- --include-ignored --nocapture
+)
+```
+
+Bubblewrap still confines both launches. The WM grant has one executable
+and two streams. Session supplies the policy and checkpoint on the role
+stream after authentication. Require both the refusal test and exact
+recovery of the scrolled frame after replacement. This check uses no
+physical seat, guest or live desktop.
