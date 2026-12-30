@@ -347,9 +347,12 @@ See the [guest results](../investigations/uykok5x2-puredarwin-desktop-starting-e
 
 ## Compare the same Hagia launch on Linux
 
-Use a Linux checkout with the private Sophia WM test, Hagia `8f648b5`
+Use the private branches of Sophia `9d997ce04`, Hagia `8f648b5`
 and C SDK `c31a9a0` or compatible revisions. Set `SOPHIA`, `HAGIA` and
-`C_SDK` to absolute checkout paths. Start in the Niltempus checkout.
+`C_SDK` to absolute checkout paths. Use an ordinary user on Crunch or a
+matching x86-64 Linux host with Landlock ABI 6 or later, seccomp,
+procfs, pidfds, Bubblewrap and the same glibc layout in `/usr/lib`.
+Start in the Niltempus checkout.
 
 ```sh
 (
@@ -370,8 +373,10 @@ and C SDK `c31a9a0` or compatible revisions. Set `SOPHIA`, `HAGIA` and
 )
 ```
 
-Bubblewrap still confines both launches. The WM grant has one executable
-and two streams. Session supplies the policy and checkpoint on the role
-stream after authentication. Require both the refusal test and exact
-recovery of the scrolled frame after replacement. This check uses no
-physical seat, guest or live desktop.
+Session supplies policy and checkpoints over the authenticated WM
+stream. In the [paired run](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#direct-linux-launch),
+Sophia starts Hagia directly and again under Bubblewrap. Each path
+replaces the WM once. Check both frames across launchers and the
+restored scroll and focus after replacement. To run just the original
+control, replace `private_linux_wm` with `a_private_wm_recovers_over_bubblewrap`.
+The installed desktop still uses Bubblewrap.

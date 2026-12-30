@@ -538,3 +538,21 @@ The replacement restored columns at x = −308, 8 and 324 with focus on the
 right and a byte-identical frame. In 20 of the 24 retirements Hagia logged
 a stale pending read after Session began revocation. All 24 launches had
 live authority before that point. Bubblewrap provided Linux isolation.
+
+## Direct Linux launch
+
+2026-12-30. The [private comparison](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#compare-the-same-hagia-launch-on-linux)
+passed on Crunch with Sophia `9d997ce04`, Hagia `8f648b5`, C SDK
+`c31a9a0` and the profile from Niltempus `2d8c830`. Only the executable
+path changed in the profile. The new path used Landlock and seccomp.
+The control used Bubblewrap 0.13.1.
+
+Twelve pairs restored the same scrolled layout at x = −308, 8 and 324
+with focus on the right. Before and after the focus action the 640 by 360
+CPU frames matched byte for byte. Each launcher saved 60 checkpoints
+and retired 24 processes. The test used no seat, guest or live desktop.
+
+| Input | SHA-256 |
+| --- | --- |
+| Linux Hagia | `7639976a5e50949c789b83ef95f9748d4e08f9b57540907d0ed5b870b51599b3` |
+| Profile with temporary executable path | `82069cbf2cb4c90f5314a5cd3d5774f615fe9ea6cd665f0eab68df5cda5ef79b` |
