@@ -347,11 +347,12 @@ See the [guest results](../investigations/uykok5x2-puredarwin-desktop-starting-e
 
 ## Compare the same Hagia launch on Linux
 
-Use the private branches of Sophia `a44283666`, Hagia `8f648b5`
+Use the private branches of Sophia `63c36c81f`, Hagia `8f648b5`
 and C SDK `aef70c9` or compatible revisions. Set `SOPHIA`, `HAGIA` and
 `C_SDK` to absolute checkout paths. Use an ordinary user on Crunch or a
 matching x86-64 Linux host with Landlock ABI 6 or later, seccomp,
-procfs, pidfds, Bubblewrap and the same glibc layout in `/usr/lib`.
+procfs, pidfds, Bubblewrap and unprivileged user and mount namespaces.
+The loader must resolve beside the host glibc and libm files.
 Start in the Niltempus checkout.
 
 ```sh
@@ -366,11 +367,17 @@ Start in the Niltempus checkout.
         --out:"$run/wm" src/hagia.nim)
     sed "s|window-manager \"/hagia\"|window-manager \"$run/wm\"|" \
         tools/puredarwin/desktop.kdl > "$run/profile.kdl"
+    check=$PWD/tools/check_private_wm_session.py
     cd "$SOPHIA"
     export SOPHIA_PRIVATE_PROFILE="$run/profile.kdl"
     export SOPHIA_PRIVATE_ACTION=focus-column-next
     cargo-slot sophia cargo test --locked --offline -p sophia-session --lib \
         --all-features private_linux_wm -- --include-ignored --nocapture
+    cargo-slot sophia bash -ec '
+        cargo build --locked --offline -p sophia-cli -p sophia-factotum \
+            --features sophia-cli/experimental-linux-wm
+        python3 "$1" "$CARGO_TARGET_DIR/debug" "$2"
+    ' bash "$check" "$run/wm"
 )
 ```
 
@@ -381,3 +388,25 @@ replaces the WM once. Check both frames across launchers and the
 restored scroll and focus after replacement. To run just the original
 control, replace `private_linux_wm` with `a_private_wm_recovers_over_bubblewrap`.
 The installed desktop still uses Bubblewrap.
+
+### Two X windows in a normal Linux Session
+
+The [Session check](../../../tools/check_private_wm_session.py) needs
+Python 3.9 or later, libX11, xterm, a writable X socket directory and a protected
+PAM service file for `other`. It gives the test a private home and
+runtime directory and a new display. The PAM helper is `/usr/bin/false`.
+The test exercises launch authentication only. It has no physical input,
+scanout or login screen.
+
+The command uses a separate scroller profile without physical
+connector assignments. It maps and paints two X windows, waits for
+Hagia to place and focus them and asks Sophia to restart Hagia. It
+checks the second activation, both bounds and the focused window.
+It logs out and repeats under Bubblewrap. See the [Linux results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#normal-session-on-linux).
+
+Use `--wm-launch=native` for the direct launch. To roll back with the
+same paired Hagia build, start a new Session with
+`--wm-launch=private-bubblewrap`. To return to the installed desktop,
+use the ordinary Hagia binary and profile and omit `--wm-launch`.
+The private WM takes no arguments or extra grants. Restart Session to
+change the profile. A failed native launch will never select Bubblewrap.

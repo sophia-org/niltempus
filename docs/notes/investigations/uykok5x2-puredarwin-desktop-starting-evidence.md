@@ -564,3 +564,31 @@ profile, with its own temporary WM path, had SHA-256
 `f93ab8cf8187ebd608cedb4d2eded312144ee8c3c55713860be9ef023ac06f90`.
 Use `umask 077` before creating the profile and binary. The test on
 WSL2 correctly refused group-writable inputs.
+
+## Normal Session on Linux
+
+2026-12-30. The [two-window check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#two-x-windows-in-a-normal-linux-session)
+passed on Void `6.18.71_1` on the x13 and in two KVM guests there,
+Debian 13.8 `6.12.122+deb13-amd64` and Arch `7.3.11-arch1-2`.
+Bean-void built Sophia `63c36c81f`. Crunch built Hagia `8f648b5` against
+C SDK `aef70c9`. The same three binaries ran on all three systems.
+
+| Input | SHA-256 |
+| --- | --- |
+| Sophia | `65ccf1a19f975f8fcd29cecf830c6f5f4f1ee7d213658655efbaf0ea1ad0453b` |
+| Factotum | `9f4e6aa76d6ddc8b507b1d20455beeeb8c10faa0a698a047fe8182892fd74b7d` |
+| Hagia | `ed78c12d7381ec5c2c16cf63309a5268185db2ee1c4a78b6833ee20ef82c5188` |
+
+Four runs on each system gave 24 Sessions. Each started the WM twice
+through Factotum. The two X windows measured 626 by 702 at (9, 9) and
+(645, 9). They kept those positions and focus stayed on the second
+window after replacement. Every Session logged out cleanly. On all
+three systems the direct launch refused an executable with mode
+`0770` before the WM became ready.
+
+The PureDarwin profile assigns workspaces to an output key. The Linux
+headless Session supplies no connector key. Hagia rejected that
+combination under both launchers. The test therefore uses an unassigned
+profile on its one virtual display. It exercises the WM and two X
+windows only. The installed desktop and the PureDarwin profile are
+unchanged.
