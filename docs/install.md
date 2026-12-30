@@ -59,6 +59,28 @@ login. Use Ctrl+Alt+Shift+R to restart the WM. The private launchers
 refuse live profile reload. Repeat with the control, then restore the
 ordinary release. Switching launchers requires a new session.
 
+### Verify watchdog recovery
+
+Use the separate `bin/sophia-recovery-proof` entry in the trial release
+on an attended test seat. It starts the same WM and desktop profile with
+one terminal, an eight-second startup check and a 45-second watchdog.
+Arm the independent guard when prompted and let the timer expire.
+An ordinary login has no deadline. Setting a timeout on the ordinary
+entry alone does not select the recovery proof.
+
+The expected return status is 124. Verify the archived attempt as
+the same user after the greeter returns.
+
+```sh
+/opt/sophia-niltempus-desktop/current/bin/sophia-verify-watchdog
+```
+
+Schema 5 stores the profile and first visible frame in `startup.log`
+from Session's bounded identity journal. The verifier checks the
+profile digest, launch ID, timing, readiness of every output, guard,
+deadline, terminal recovery and handoff. A missing record fails the
+attempt. The verifier still reads schema 4 archives.
+
 ## Qualified variants
 
 The default and dock keep their locked Sophia, ordinary Lom, profile and

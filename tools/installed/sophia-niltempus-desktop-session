@@ -24,6 +24,17 @@ fi
 export SOPHIA_DESKTOP_PROFILE="$release/share/sophia-niltempus-desktop/desktop.kdl"
 export SOPHIA_HAGIA_BIN="$wm"
 export SOPHIA_WM_BIN="$wm"
-export SOPHIA_INSTALLED_ATTEMPT_MODE=hagia
+# The daily profile explicitly has no startup applications. The dedicated
+# recovery proof needs one visible window before the independent deadline.
+if [[ "${SOPHIA_INSTALLED_ATTEMPT_MODE:-}" == watchdog ]]; then
+    [[ "${SOPHIA_SESSION_WATCHDOG_SECONDS:-}" == 45 && $# == 0 ]] || {
+        echo "Use sophia-recovery-proof without arguments for the 45-second watchdog." >&2
+        exit 2
+    }
+    export SOPHIA_INSTALLED_ATTEMPT_MODE=watchdog
+    set -- --session-start=terminal --startup-ready-timeout-ms=8000
+else
+    export SOPHIA_INSTALLED_ATTEMPT_MODE=hagia
+fi
 export PATH="$release/bin:$release/target/release:$PATH"
 exec "$release/bin/sophia-hagia-session" "--wm-process=$wm" "--wm-transport=9p2000.L" "$@"

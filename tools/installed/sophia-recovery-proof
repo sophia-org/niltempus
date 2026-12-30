@@ -5,7 +5,13 @@ set -euo pipefail
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 RELEASE_DIR="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)"
 
+(( $# == 0 )) || { echo "usage: sophia-recovery-proof" >&2; exit 2; }
+
 # Keep the deadline opt-in: an ordinary desktop session must not expire.
 export SOPHIA_SESSION_WATCHDOG_SECONDS=45
 export SOPHIA_INSTALLED_ATTEMPT_MODE=watchdog
-exec "$RELEASE_DIR/bin/sophia-hagia-session" "$@"
+# Use the release's selected WM, transport and sealed desktop profile.
+if [[ -x "$RELEASE_DIR/bin/sophia-niltempus-desktop-session" ]]; then
+    exec "$RELEASE_DIR/bin/sophia-niltempus-desktop-session" "$@"
+fi
+exec "$RELEASE_DIR/bin/sophia-hagia-session" --session-start=terminal --startup-ready-timeout-ms=8000 "$@"

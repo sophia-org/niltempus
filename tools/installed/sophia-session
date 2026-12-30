@@ -138,6 +138,12 @@ case "$attempt_mode" in
         attempt_result_record=sophia_installed_fallback
         ;;
     watchdog)
+        # Give the wrapper and Session the same fresh, private directory.
+        # The recorder never consults a mutable current-session link.
+        watchdog_dir="$(mktemp -d "$state_dir/watchdog.XXXXXXXX")"
+        trap 'rm -rf -- "$watchdog_dir"' EXIT
+        export SOPHIA_DIAGNOSTIC_DIR="$watchdog_dir"
+        unset SOPHIA_UNTRUSTED_SESSION_OUTPUT_LOG
         attempt_record="$RELEASE_DIR/bin/sophia-record-watchdog-run"
         attempt_result_record=sophia_installed_watchdog
         ;;
@@ -167,6 +173,10 @@ set +e
 "$adapter" "$@"
 session_status=$?
 set -e
+if [[ "$attempt_mode" == watchdog && -f "$watchdog_dir/session.log" ]]; then
+    printf 'sophia_installed_watchdog schema=1 launch_id=%s finished_msec=%s\n' \
+        "$launch_id" "$(date +%s%3N)" >>"$watchdog_dir/session.log" || :
+fi
 if [[ "$attempt_mode" =~ ^(hagia|firefox|xterm)$ && "$session_status" == 130 ]] &&
     ! "$RELEASE_DIR/bin/sophia-record-emergency-run"; then
     # The normal pending attempt still preserves the launch if archival fails.

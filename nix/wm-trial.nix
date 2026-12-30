@@ -3,7 +3,7 @@
 let
   pinned = name: rev: builtins.getFlake "github:sophia-org/${name}/${rev}";
   sources = {
-    sophia = pinned "sophia" "153c5e9f037de9b6449f99ad36d48e23964f0fa5";
+    sophia = pinned "sophia" "ae2f4fd75b881dfcdd830d6a0f4f92382946d77d";
     hagia = pinned "hagia" "8f648b595e953cdfa7802838a2159c29ce4c6fa7";
     lom = pinned "lom" "2338b8ab9834aff2d6f466e939346943134fdcde";
     bemenu = pinned "bemenu" "f494e888cf28917486787f8be0f8b20c8e46c1ab";

@@ -37,8 +37,57 @@ for evidence in "$SESSION_LOG" "$GUARD_LOG" "$RECOVERY_LOG" "$LIFECYCLE_LOG"; do
     require_file "$evidence"
 done
 
-grep -Eq '^sophia_live_session_startup schema=2 status=ready .*outputs_ready=[1-9][0-9]*/[1-9][0-9]*' \
-    "$SESSION_LOG" || fail "the installed session did not reach visible startup readiness"
+# Schema 5 records Session's bounded identity journal in the same attempt
+# as the guard and deadline. Child console output is never readiness evidence.
+verify_startup() {
+    local journal=$1 identity="${1%/*}/identity.log" launch mode digest started finished line
+    local -a profiles ready markers
+    require_file "$journal"
+    require_file "$identity"
+    mapfile -t markers < <(grep '^sophia_installed_watchdog ' "$SESSION_LOG")
+    (( ${#markers[@]} == 1 )) || fail "expected one watchdog launch marker"
+    line=$(cat "$identity")
+    [[ "$line" == "sophia_installed_session schema=1 status=starting profile=hagia "* &&
+        "$line" != *$'\n'* ]] || fail "invalid launch identity"
+    launch=$(field "$line" launch_id) || fail "missing launch ID"
+    mode=$(field "$line" desktop_profile_mode) || fail "missing desktop profile mode"
+    digest=$(field "$line" desktop_profile_sha256) || fail "missing desktop profile digest"
+    [[ "$launch" =~ ^([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{9})Z$ ]] ||
+        fail "invalid launch ID"
+    started=$(date -u -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]}:${BASH_REMATCH[4]}.${BASH_REMATCH[5]}" +%s%3N) ||
+        fail "invalid launch time"
+    require_eq "${markers[0]}" launch_id "$launch"
+    finished=$(field "${markers[0]}" finished_msec) || fail "missing finish time"
+    [[ "$finished" =~ ^[1-9][0-9]{12}$ ]] || fail "invalid finish time"
+
+    mapfile -t profiles < <(grep $'\tsophia_live_desktop_profile ' "$journal")
+    mapfile -t ready < <(grep $'\tsophia_live_session_startup ' "$journal")
+    (( ${#profiles[@]} == 1 && ${#ready[@]} == 1 )) ||
+        fail "expected exactly one loaded profile and one visible startup"
+    local stamp=$'^([1-9][0-9]{0,17})\t([1-9][0-9]{12})\t[0-9]+\t' pattern seq loaded
+    pattern="${stamp}sophia_live_desktop_profile schema=1 status=loaded mode=(user|system|explicit|packaged-fallback|packaged-promotion) generation=[1-9][0-9]* digest=[0-9a-f]{64} root_sha256=([0-9a-f]{64}) sources=[1-9][0-9]*$"
+    [[ "${profiles[0]}" =~ $pattern ]] || fail "malformed desktop profile"
+    seq=${BASH_REMATCH[1]} loaded=${BASH_REMATCH[2]}
+    [[ "${BASH_REMATCH[3]}" == "$mode" && "${BASH_REMATCH[4]}" == "$digest" ]] ||
+        fail "loaded profile differs from launch identity"
+    pattern="${stamp}sophia_live_session_startup schema=2 status=ready elapsed_msec=[0-9]+ surface=true visual_detail=true presented=true outputs_ready=([1-9][0-9]*)/([1-9][0-9]*) recovery_attempts=[01]$"
+    [[ "${ready[0]}" =~ $pattern ]] || fail "missing visible startup evidence"
+    [[ "${BASH_REMATCH[3]}" == "${BASH_REMATCH[4]}" ]] || fail "some outputs were not ready"
+    (( seq < BASH_REMATCH[1] && started <= loaded && loaded <= BASH_REMATCH[2] &&
+        BASH_REMATCH[2] <= finished )) || fail "startup records outside the attempt or out of order"
+}
+
+profile=hagia
+if (( $# == 5 )); then
+    profile=managed
+    verify_startup "$5"
+elif (( $# <= 4 )); then
+    # Historical schema 4 used an unprefixed record and a Hagia TTY label.
+    grep -Eq '^sophia_live_session_startup schema=2 status=ready .*outputs_ready=[1-9][0-9]*/[1-9][0-9]*' \
+        "$SESSION_LOG" || fail "the installed session did not reach visible startup readiness"
+else
+    fail "unexpected arguments"
+fi
 mapfile -t watchdog_records < <(
     grep -E '^sophia_session_watchdog schema=1 result=deadline_exceeded ' "$SESSION_LOG"
 )
@@ -56,11 +105,11 @@ if grep -Fq 'status=triggered' "$GUARD_LOG"; then
     fail "the local emergency chord, not the watchdog, ended the session"
 fi
 
-recovery="$(
-    grep -E '^sophia_tty_recovery schema=3 profile=hagia ' "$RECOVERY_LOG" |
-        tail -n 1
-)"
-[[ -n "$recovery" ]] || fail "schema-3 Hagia recovery record is missing"
+mapfile -t recoveries < <(grep '^sophia_tty_recovery ' "$RECOVERY_LOG")
+(( ${#recoveries[@]} == 1 )) || fail "expected one recovery record"
+recovery="${recoveries[0]}"
+require_eq "$recovery" schema 3
+require_eq "$recovery" profile "$profile"
 require_eq "$recovery" termios_restored true
 require_eq "$recovery" emergency true
 require_eq "$recovery" session_shutdown watchdog_term

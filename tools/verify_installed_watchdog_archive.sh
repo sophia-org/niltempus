@@ -41,15 +41,22 @@ grep -Fxq 'sophia_installed_watchdog schema=1 status=passed exit_status=124' \
     echo "installed watchdog attempt did not pass: $run" >&2
     exit 1
 }
-"$VERIFY_WATCHDOG" \
-    "$run/session.log" \
-    "$run/input-guard.log" \
-    "$run/recovery.log" \
-    "$run/lifecycle.log"
+evidence=("$run/session.log" "$run/input-guard.log" "$run/recovery.log" "$run/lifecycle.log")
+case "$(sed -n 's/^record_schema=//p' "$run/manifest")" in
+    4) ;;
+    5)
+        grep -Eq '^[0-9a-f]{64}  startup[.]log$' "$run/SHA256SUMS" || {
+            echo "watchdog startup evidence is missing from SHA256SUMS" >&2
+            exit 1
+        }
+        evidence+=("$run/startup.log")
+        ;;
+    *) echo "unsupported watchdog archive schema" >&2; exit 1 ;;
+esac
+"$VERIFY_WATCHDOG" "${evidence[@]}"
 sophia_binary_sha256="$(sed -n 's/^sophia_binary_sha256=//p' "$run/manifest")"
 "$VERIFY_IDENTITY" "$run/runtime-identity.log" "$sophia_binary_sha256"
-[[ "$(sed -n 's/^record_schema=//p' "$run/manifest")" == 4 \
-    && "$(sed -n 's/^record_kind=//p' "$run/manifest")" == watchdog ]] || {
+[[ "$(sed -n 's/^record_kind=//p' "$run/manifest")" == watchdog ]] || {
     echo "installed watchdog has no supported record contract: $run" >&2
     exit 1
 }
