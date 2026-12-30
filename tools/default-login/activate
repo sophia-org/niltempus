@@ -1,0 +1,142 @@
+#!/bin/bash -p
+# This store output names one immutable release. It accepts no path arguments.
+set -euo pipefail
+export PATH=/usr/bin:/bin HOME=/root LC_ALL=C
+unset CDPATH
+umask 022
+cd /
+fail() { printf 'Sophia: %s\n' "$*" >&2; exit 1; }
+[[ $UID == 0 && $EUID == 0 ]] || fail 'Run the packaged activation with sudo.'
+[[ $# == 0 || ( $# == 1 && $1 == rollback ) ]] || fail 'Usage: activate [rollback]'
+bundle='@bundle@'
+source_tree='@desktop@'
+id='@id@'
+prefix=/opt/sophia-niltempus-desktop
+release=$prefix/releases/$id
+entry=bin/sophia-niltempus-desktop-session
+sessions=/usr/share/wayland-sessions
+menu=$sessions/sophia-niltempus-desktop.desktop
+fallback=$sessions/sophia-$id-previous.desktop
+action=org.sophia.login.$id
+policy=/usr/share/polkit-1/actions/$action.policy
+rule=/etc/polkit-1/rules.d/49-$action.rules
+service=/etc/sv/sophia-pull
+enabled=/var/service/sophia-pull
+pin=/nix/var/nix/gcroots/sophia-default-$id
+trusted() {
+    [[ ! -L $1 && $(stat -c %u:%g:%a "$1") == 0:0:[0-7][0145][0145] ]] ||
+        fail "Unexpected ownership or permissions on $1"
+}
+for path in /opt "$prefix" "$prefix/releases" "$prefix/.lock" "$bundle" "$source_tree"; do
+    trusted "$path"
+done
+exec 9<"$prefix/.lock"
+flock -w 20 9 || fail 'Another desktop change is in progress.'
+current=$(readlink "$prefix/current")
+[[ $current =~ ^releases/niltempus-[0-9a-f]{20}$ ]] || fail 'Unexpected current release.'
+work=$(mktemp -d "$prefix/.activate.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+switch() {
+    ln -s "$2" "$work/$1"
+    mv -Tf "$work/$1" "$prefix/$1"
+}
+if [[ $# == 1 ]]; then
+    [[ $current == "releases/$id" ]] || fail 'This release is not selected.'
+    previous=$(readlink "$prefix/previous")
+    [[ $previous =~ ^releases/niltempus-[0-9a-f]{20}$ && $previous != "$current" &&
+        -x $prefix/$previous/$entry ]] || fail 'Missing previous release.'
+    trusted "$prefix/$previous"
+    [[ ! -e /sys/fs/cgroup/sophia-pull/u1000/cgroup.events ]] ||
+        grep -qx 'populated 0' /sys/fs/cgroup/sophia-pull/u1000/cgroup.events ||
+        fail 'Log out of Sophia before rollback.'
+    switch current "$previous"
+    switch previous "$current"
+    for pair in "login.rules:$rule" "login.policy:$policy"; do
+        if cmp -s "$bundle/${pair%%:*}" "${pair#*:}"; then rm -- "${pair#*:}"; fi
+    done
+    if [[ -f $fallback ]] && grep -Fxq "Exec=$prefix/$previous/$entry" "$fallback"; then
+        rm -- "$fallback"
+    fi
+    # Leave controllers and the boot service intact. Other logins may rely on them.
+    echo "Restored $previous. Choose Sophia at the greeter."
+    exit 0
+fi
+[[ $(id -u niltempus) == 1000 && -u /usr/bin/pkexec && -x /usr/bin/pkexec ]] ||
+    fail 'Missing fixed account or system pkexec.'
+[[ $(readlink -f /var/service) == /etc/runit/runsvdir/default ]] ||
+    fail 'Unexpected runit service directory.'
+grep -Fxq "Exec=$prefix/current/$entry" "$menu" || fail 'Unexpected Sophia menu command.'
+[[ $(cat /var/cache/tuigreet/lastsession-path-niltempus) == "$menu" ]] ||
+    fail 'The remembered greeter selection changed.'
+grep -Fxq "release_id=$id" "$source_tree/manifest" || fail 'Release mismatch.'
+(cd "$source_tree" && sha256sum --quiet -c SHA256SUMS)
+[[ -x $source_tree/bin/sophia-pull-login && -x $source_tree/$entry ]] ||
+    fail 'Missing protected login.'
+[[ -z $(find "$source_tree" ! -type f ! -type d -print -quit) ]] ||
+    fail 'Unexpected release file type.'
+# Existing files must match this package byte for byte. Never follow a
+# pre-existing policy or service symlink when installing as root.
+place() {
+    local src=$1 dest=$2 mode=$3
+    if [[ -e $dest || -L $dest ]]; then
+        trusted "$dest"
+        [[ -f $dest && $(stat -c %a "$dest") == "$mode" ]] && cmp -s "$src" "$dest" ||
+            fail "Different installation at $dest"
+    else
+        install -o root -g root -m "$mode" "$src" "$work/new"
+        mv -Tn "$work/new" "$dest"
+        [[ ! -e $work/new ]] || fail "Concurrent install at $dest"
+    fi
+}
+link_exact() {
+    if [[ ! -L $2 ]]; then ln -sT "$1" "$2"; fi
+    [[ $(readlink "$2") == "$1" ]] || fail "Unexpected link at $2"
+}
+link_exact "$bundle" "$pin"
+if [[ ! -e $release && ! -L $release ]]; then
+    cp -r "$source_tree" "$work/tree"
+    find "$work/tree" -type d -exec chmod 0755 {} +
+    find "$work/tree" -type f -perm /111 -exec chmod 0755 {} +
+    find "$work/tree" -type f ! -perm /111 -exec chmod 0644 {} +
+    chown -R 0:0 "$work/tree"
+    mv -T "$work/tree" "$release"
+fi
+trusted "$release"
+[[ -z $(find "$release" \( ! -user root -o ! -group root -o -perm /6022 \) -print -quit) ]] ||
+    fail 'Unsafe installed file.'
+diff -qr --no-dereference "$source_tree" "$release"
+executables() { (cd "$1" && find . -type f -perm /111 | sort); }
+diff <(executables "$source_tree") <(executables "$release")
+if [[ ! -e $service ]]; then mkdir -m 755 "$service"; fi
+trusted "$service"
+place "$bundle/run" "$service/run" 755
+"$service/run" --prepare
+link_exact "$service" "$enabled"
+for ((i=0; i<60; ++i)); do
+    if sv status "$service" 2>/dev/null | grep -q '^run:'; then break; fi
+    sleep 0.2
+done
+((i < 60)) || fail 'Boot service unavailable.'
+place "$bundle/login.policy" "$policy" 644
+place "$bundle/login.rules" "$rule" 644
+# Wait for the daemon to enumerate this exact path before changing current.
+for ((i=0; i<50; ++i)); do
+    pkaction --action-id "$action" --verbose >"$work/action" 2>/dev/null &&
+        grep -Fq "org.freedesktop.policykit.exec.path -> $release/bin/sophia-pull-login" "$work/action" && break
+    sleep 0.2
+done
+((i < 50)) || fail 'Polkit did not load the release action.'
+if [[ $current != "releases/$id" ]]; then
+    [[ -x $prefix/$current/$entry ]] || fail 'Missing fallback entry.'
+    # A protected release can only run when selected. Keep its existing
+    # independent fallback, and use rollback for the protected release.
+    if [[ ! -e $prefix/$current/bin/sophia-pull-login ]]; then
+        sed -e 's/^Name=.*/Name=Sophia (previous release)/' \
+            -e "s|^Exec=.*|Exec=$prefix/$current/$entry|" "$menu" >"$work/previous.desktop"
+        place "$work/previous.desktop" "$fallback" 644
+    fi
+    switch previous "$current"
+    switch current "releases/$id"
+fi
+[[ $(readlink -f "$prefix/current") == "$release" ]]
+echo "Sophia $id is selected. Return to tty7 and log in normally."

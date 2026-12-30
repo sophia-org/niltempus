@@ -360,3 +360,67 @@ The full test suite and formatting checks pass. Sustained rain on both
 physical outputs still needs an attended check. Session evidence also shows
 Lom restarting while locked; that separate issue remains unresolved, and c43
 remains on hold.
+
+## Matched Void pixel login
+
+An operator flake can export the outputs of `niltempus.lib.pullPackages`
+for the dedicated x86-64 Crunch login. The ordinary packages, lockfile and
+three WM trials keep their own inputs and entry scripts.
+
+```nix
+packages.x86_64-linux = niltempus.lib.pullPackages {
+  pins = import ./pins.nix;
+  # Add this only after independent review of the installed client bytes.
+  # review = import ./review.nix;
+};
+```
+
+Use a signed, clean Niltempus revision. Supply full GitHub commit IDs
+for `sophia`, `lom`, `bemenu` and `focus` under sophia-org. Focus comes from
+the private `pinentry-sophia` repository. The operator evaluating this
+profile needs GitHub SSH read access. Supply the source NAR hash in SRI
+form as `focusNarHash`. Keep credentials outside the flake and store.
+
+[The package](../nix/pull.nix) fixes the daily Hagia,
+Kleis and Narthex revisions separately. Sophia must carry both reviewed
+SDK snapshots. Select a Sophia revision with the `sophia-pull-popout`
+package. The bar needs one output and an explicit `position "top"` in
+Lom’s panel configuration. A popout must fit the output, the advertised
+image and scene budgets and the 1024-pixel limit on each dimension.
+The bar and its popout share one pixel source. A lock dismisses the
+popout and leaves the bar running.
+
+Lom and Focus must lock the same public Rust SDK revision.
+
+1. In the operator flake, build `nix build .#pull-clients`. Review the
+   sources and final post-fixup files in `result/bin`. Verify their hashes
+   against `result/SHA256SUMS`.
+2. Record the exact reviewed pins independently in `review.nix` as
+   `pins` and a `clients` attribute set of lowercase SHA-256 values for
+   `bemenu-sophia`, `lom`, `sophia-colour-c`, `sophia-colour-rs` and
+   `sophia-focus-demo`. Never have the build approve its own outputs.
+   Repeating a review after a pin changes prevents stale approvals.
+3. Build `desktop-pull`, `pull-login` and `pull-default` from the same
+   reviewed inputs. The release checks the client bytes before and after
+   assembly. The bar uses CPU pixels. Bemenu indexes only the four bundled
+   DejaVu faces. Check the site output profile, desktop account, user
+   configuration, installed en_US.UTF-8 locale, foreground VT, elogind,
+   runit and cgroup prerequisites before any operator action. Keep
+   config.native.kdl and the original config.kdl separate for recovery.
+
+Use the [dedicated activation and rollback](../tools/default-login/README.md)
+for this profile. Keep the prior release, policy, GC root and independent
+fallback entry. A protected release can run only while selected. The
+[console switch rule](../tools/pull-vt/README.md) is a separate operator
+package for this login on tty7. Its activation requires a matching active
+controller and has its own rollback.
+
+Do not use this package for the WM watchdog trial. The privileged login
+clears the environment. A watchdog request outside the managed group
+therefore fails before pkexec, so it cannot become an ordinary login
+without its deadline. The WM trials retain the normal manual recovery
+guard, first-frame check and watchdog records.
+
+For offline controls run `nix-instantiate --eval --strict nix/check-pull.nix`,
+`bash tools/pull-login/check-entry.sh` and
+`node tools/pull-login/check-policy.js`. None contacts a login service.

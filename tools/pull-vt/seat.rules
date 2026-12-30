@@ -1,0 +1,13 @@
+// Void elogind identifies a session by the first cgroup component.
+// The managed desktop moves to its own cgroup after login. Restore console
+// switching only to the current local display controller, never to its children.
+polkit.addRule(function(action, subject) {
+    if (action.id !== "org.freedesktop.login1.chvt" ||
+        subject.user !== "niltempus" || !(subject.pid > 1)) return;
+    try {
+        var owner = polkit.spawn(["@bundle@/controller"]);
+        if (owner === String(subject.pid) + "\n") return polkit.Result.YES;
+    } catch (error) {
+        // Defer to the host policy when no matched desktop is active.
+    }
+});

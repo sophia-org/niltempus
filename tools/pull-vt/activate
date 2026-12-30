@@ -1,0 +1,71 @@
+#!/bin/bash -p
+# Operator installation for the Void/elogind desktop. Never switch VTs here.
+set -euo pipefail
+export PATH=/usr/bin:/bin HOME=/root LC_ALL=C
+unset CDPATH DBUS_SYSTEM_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS
+umask 022
+cd /
+fail() { printf 'Sophia VT: %s\n' "$*" >&2; exit 1; }
+[[ $UID == 0 && $EUID == 0 ]] || fail 'Run this package with sudo.'
+[[ $# == 0 || ( $# == 1 && $1 == rollback ) ]] || fail 'Usage: activate [rollback]'
+bundle='@bundle@'
+pin=/nix/var/nix/gcroots/sophia-pull-vt
+rule=/etc/polkit-1/rules.d/49-org.sophia.pull-vt.rules
+exec 9</opt/sophia-niltempus-desktop/.lock
+flock -w 10 9 || fail 'A desktop change is in progress.'
+same_rule() {
+    [[ -f $rule && ! -L $rule && $(stat -c %u:%g:%a "$rule") == 0:0:644 ]] &&
+        cmp -s "$bundle/seat.rules" "$rule"
+}
+unpin() {
+    if [[ -L $pin && $(readlink "$pin") == "$bundle" ]]; then rm -- "$pin"; fi
+}
+if [[ $# == 1 ]]; then
+    same_rule || fail 'No matching rule installed.'
+    rm -- "$rule"
+    unpin
+    echo 'Removed the Sophia console switch rule.'
+    exit 0
+fi
+[[ $(id -u niltempus) == 1000 ]] || fail 'Unexpected desktop account.'
+pid=$("$bundle/controller") || fail 'Run this inside the active Sophia session on tty7.'
+[[ $pid =~ ^[1-9][0-9]*$ ]] || fail 'No verified display controller.'
+start=$(awk '{print $22}' "/proc/$pid/stat")
+[[ $start =~ ^[0-9]+$ ]] || fail 'Missing process start time.'
+created=false
+added_pin=false
+ok=false
+tmp=$(mktemp -d /etc/.sophia-vt.XXXXXXXX)
+cleanup() {
+    if [[ $ok == false ]]; then
+        if [[ $created == true ]] && same_rule; then rm -- "$rule"; fi
+        if [[ $added_pin == true ]]; then unpin; fi
+    fi
+    rm -f -- "$tmp/new" "$tmp/result"
+    rmdir "$tmp"
+}
+trap cleanup EXIT
+if [[ ! -L $pin ]]; then
+    ln -sT "$bundle" "$pin"
+    added_pin=true
+fi
+[[ $(readlink "$pin") == "$bundle" ]] || fail 'A different version is installed.'
+if [[ ! -L $rule && ! -e $rule ]]; then
+    install -o root -g root -m 0644 "$bundle/seat.rules" "$tmp/new"
+    mv -Tn "$tmp/new" "$rule"
+    [[ ! -e $tmp/new ]] || fail 'Concurrent policy installation.'
+    created=true
+fi
+same_rule || fail 'A different rule is already installed.'
+for ((i=0; i<16; ++i)); do
+    if timeout 3 pkcheck --action-id org.freedesktop.login1.chvt \
+            --process "$pid,$start,1000" >"$tmp/result" 2>&1; then
+        [[ $("$bundle/controller") == "$pid" ]] || fail 'The foreground login changed.'
+        ok=true
+        echo 'Sophia can request a console switch. Try Ctrl+Alt+F2 now.'
+        exit 0
+    fi
+    sleep 0.25
+done
+cat "$tmp/result" >&2
+fail 'The controller check failed. Any new rule will be removed.'

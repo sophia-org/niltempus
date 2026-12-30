@@ -73,7 +73,6 @@
         cargoArtifacts = craneLib.buildDepsOnly xtaskArgs;
       });
 
-      narthexPackage = narthex.packages.${system}.default;
       provlitaPackage = import ./nix/provlita.nix {
         inherit pkgs craneLib;
         source = provlita;
@@ -85,7 +84,12 @@
       # which the manifest records: one name is always one release, and any
       # change, even a new commit of the same tree, names a new one. The
       # profile names the components by their installed paths under it.
-      desktopFor = { withDock ? false, drawHost ? null, panel ? null, sources ? inputs, wmTrial ? null }: let
+      desktopFor = { withDock ? false, drawHost ? null, panel ? null, sources ? inputs, wmTrial ? null, pull ? null }:
+      assert pull == null || (wmTrial == null && panel == null && drawHost == null && !withDock);
+      let
+      pulling = pull != null;
+      narthex = sources.narthex or inputs.narthex;
+      narthexPackage = narthex.packages.${system}.default;
       inherit (sources) hagia bemenu kleis;
       hagiaPackage = hagia.packages.${system}.default;
       wm = if wmTrial == null then "hagia" else "hagia-private";
@@ -95,7 +99,7 @@
       qualified = panel != null;
       host = if qualified then panel.host else if drawHost != null then drawHost else sources.sophia;
       bar = if qualified then panel.lom else sources.lom;
-      sophiaPackage = if wmTrial != null then wmTrial.package
+      sophiaPackage = if pulling then pull.package else if wmTrial != null then wmTrial.package
         else if qualified then panel.package else host.packages.${system}.sophia;
       # Only the paired variant enables the lean frame transaction at login.
       repo = if wmTrial != null then wmTrial.repo else if !qualified then self else pkgs.runCommand "panel-launcher" {} ''
@@ -105,13 +109,16 @@
           --replace-fail '"--wm-transport=9p2000.L" "$@"' \
           '"--wm-transport=9p2000.L" --experimental-native-frame-transaction --experimental-native-frame-terminal-only --experimental-native-frame-lean "$@"'
       '';
-      variant = if wmTrial != null then wmTrial.identity
+      variant = if pulling then pull.identity else if wmTrial != null then wmTrial.identity
         else if qualified then "panel-${panel.identity}" else if drawHost != null then "draw" else "";
       releaseId = "niltempus-" + builtins.substring 0 20 (builtins.hashString "sha256"
         (lib.concatMapStringsSep "\n" (input: "${input.narHash} ${revision input}")
           ([ self host hagia narthex bar bemenu kleis ] ++ lib.optional withDock provlita) + variant));
       installed = "/opt/sophia-niltempus-desktop/releases/${releaseId}/target/release";
-      profileTemplate = if withDock then pkgs.writeText "desktop-dock.kdl"
+      verifier = import ./nix/pull-login.nix { inherit pkgs; }
+        "/opt/sophia-niltempus-desktop/releases/${releaseId}";
+      windows = [ "sophia-focus-demo" "sophia-colour-c" "sophia-colour-rs" ];
+      profileTemplate = if pulling then ./profiles/pull.kdl else if withDock then pkgs.writeText "desktop-dock.kdl"
         (builtins.replaceStrings [ "    application-catalog \"installed\"" ] [ ''
             shell-component "dock" "dock" {
                 executable "@provlita@"
@@ -129,6 +136,12 @@
         lom = "${installed}/lom";
         bemenu = "${installed}/bemenu-sophia";
         kleis = "${installed}/kleis";
+      } // lib.optionalAttrs pulling {
+        focusDemo = "${installed}/sophia-focus-demo";
+        colourC = "${installed}/sophia-colour-c";
+        colourRs = "${installed}/sophia-colour-rs";
+        DEFAULT_AUDIO_SINK = null;
+        DEFAULT_AUDIO_SOURCE = null;
       } // lib.optionalAttrs withDock {
         provlita = "${installed}/provlita";
         dockConfig = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop/provlita.kdl";
@@ -137,7 +150,8 @@
         lom = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
         bemenu-sophia = "${bemenu.packages.${system}.bemenu-sophia}/bin/bemenu-sophia";
         kleis = "${kleis.packages.${system}.default}/bin/kleis";
-      } // lib.optionalAttrs withDock { provlita = "${provlitaPackage}/bin/provlita"; };
+      } // lib.optionalAttrs pulling (lib.genAttrs pull.names
+        (name: "${pull.clients}/bin/${name}")) // lib.optionalAttrs withDock { provlita = "${provlitaPackage}/bin/provlita"; };
 
       # The release as the session runs it. The build time is the newest
       # input's commit time, so the same lock builds the same release.
@@ -150,9 +164,14 @@
       in pkgs.runCommand "niltempus-desktop-${releaseId}" {
         # git hashes the vendored C SDK snapshot to check its revision.
         nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.git ];
-        passthru = { inherit releaseId; };
+        passthru = { inherit releaseId; } // lib.optionalAttrs pulling { pullLogin = verifier; };
       } ''
         ${lib.optionalString qualified panel.check}
+        ${lib.optionalString pulling ''
+          cmp ${pull.manifest} ${pull.clients}/SHA256SUMS
+          bash ${./tools/pull-login/stage.sh} ${self} ${host} ${verifier}/bin/verify
+          grep -A4 'shell-component "panel" "bar"' ${profile} | grep -q 'gpu "denied"'
+        ''}
         # The launcher checks Hagia's WM environment contract at every login;
         # check the packaged Hagia against the same line now.
         hagia=${hagiaPackage}/bin/hagia
@@ -171,6 +190,8 @@
           -e "s|${installed}/lom|${components.lom}|" \
           -e "s|${installed}/bemenu-sophia|${components.bemenu-sophia}|" \
           -e "s|${installed}/kleis|${components.kleis}|g" \
+          ${lib.optionalString pulling (lib.concatMapStringsSep " "
+            (name: ''-e "s|${installed}/${name}|${components.${name}}|g"'') windows)} \
           ${lib.optionalString withDock ''-e "s|${installed}/provlita|${components.provlita}|g"''} \
           -e "s|^([[:space:]]*config )\"[^\"]*\"|\1\"$PWD/check/private-config\"|" \
           ${profile} > check/desktop.kdl
@@ -191,8 +212,8 @@
         built=$(date -u -d @${toString self.lastModified} +%Y-%m-%dT%H:%M:%SZ)
         ${xtask}/bin/xtask assemble-nix \
           --out=$out --built-at-utc=$built --release-id=${releaseId} \
-          --repo=${repo} --integration-commit=${revision self} \
-          --sophia-tree=${host} --sophia-rev=${revision host} \
+          --repo=${if pulling then "$PWD/repo" else repo} --integration-commit=${revision self} \
+          --sophia-tree=${if pulling then "$PWD/session" else host} --sophia-rev=${revision host} \
           --sophia=${sophiaPackage}/bin/sophia \
           --factotum=${sophiaPackage}/bin/sophia-factotum \
           --pam-helper=${sophiaPackage}/bin/sophia-factotum-pam \
@@ -205,6 +226,9 @@
           --verifier-interpreter=${pkgs.bash}/bin/bash \
           ${lib.optionalString (wmTrial != null) wmTrial.files} \
           ${lib.optionalString qualified panel.files} \
+          ${lib.optionalString pulling "--file=bin/sophia-pull-login=${verifier}/bin/login"} \
+          ${lib.optionalString pulling (lib.concatMapStringsSep " "
+            (name: "--file=target/release/${name}=${components.${name}}") windows)} \
           --file=target/release/lom=${components.lom} \
           --file=target/release/bemenu-sophia=${components.bemenu-sophia} \
           --file=target/release/kleis=${components.kleis} \
@@ -213,6 +237,10 @@
           ${lib.optionalString withDock ''--file=share/sophia-niltempus-desktop/provlita.kdl=${dockConfig}''} \
           --file=share/sophia-niltempus-desktop/desktop.kdl=${profile}
         ${lib.optionalString qualified panel.sealed}
+        ${lib.optionalString pulling ''
+          (cd "$out/target/release" && sha256sum --strict -c ${pull.manifest})
+          test ! -e "$out/target/release/lom-panel-sheet"
+        ''}
       '';
       desktop = desktopFor {};
       desktop-dock = desktopFor { withDock = true; };
@@ -220,6 +248,7 @@
     {
       # A site flake supplies its own locked inputs. Ordinary packages neither
       # fetch those trees nor select a site owner.
+      lib.pullPackages = import ./nix/pull.nix { inherit pkgs system craneLib desktopFor; };
       lib.desktopWithDraw = drawHost:
         assert lib.assertMsg (builtins.pathExists (drawHost.outPath + "/crates/sophia-runtime/src/bin/sophia-draw-raster.rs"))
           "The draw variant requires a matching Sophia raster helper";

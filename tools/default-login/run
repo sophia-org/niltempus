@@ -1,0 +1,104 @@
+#!/bin/sh
+# Void runit service sophia-pull. The login owner alone creates and drains u1000.
+set -eu
+PATH=/usr/bin:/bin
+export PATH
+umask 022
+root=/sys/fs/cgroup
+base=$root/sophia-pull
+
+fail() {
+    printf 'sophia-pull: %s\n' "$*" >&2
+    exit 1
+}
+
+trusted() {
+    [ ! -L "$1" ] || fail "symlink $1"
+    case $(/usr/bin/stat -c '%u:%g:%a' -- "$1") in
+        0:0:[0-7][0145][0145]) ;;
+        *) fail "missing or untrusted $1" ;;
+    esac
+}
+
+control() {
+    [ -f "$1" ] || fail "missing control $1"
+    trusted "$1"
+}
+
+expect() {
+    value=$(/usr/bin/cat -- "$1") || fail "read $1"
+    [ "$value" = "$2" ] || fail "unexpected $1"
+}
+
+zero() {
+    while read -r key value; do
+        if [ "$key" = "$2" ]; then
+            [ "$value" = 0 ] || fail "$1 $2=$value"
+            return
+        fi
+    done < "$1"
+    fail "missing $2 in $1"
+}
+
+vacant() {
+    trusted "$base"
+    expect "$base/cgroup.type" domain
+    zero "$base/cgroup.stat" nr_descendants
+    zero "$base/cgroup.events" populated
+    zero "$base/cgroup.events" frozen
+    expect "$base/cgroup.freeze" 0
+    for name in cgroup.procs cgroup.threads cgroup.subtree_control cgroup.kill; do
+        control "$base/$name"
+    done
+}
+
+both() {
+    # Linux can report an empty subtree_control with no trailing newline.
+    list=$(/usr/bin/cat -- "$1") || fail "read $1"
+    case " $list " in *" memory "*) ;; *) return 1 ;; esac
+    case " $list " in *" pids "*) return 0 ;; *) return 1 ;; esac
+}
+
+enable() {
+    both "$1/cgroup.controllers" || fail "memory and pids unavailable at $1"
+    if ! both "$1/cgroup.subtree_control"; then
+        printf '%s\n' '+memory +pids' > "$1/cgroup.subtree_control" || fail "enable at $1"
+        both "$1/cgroup.subtree_control" || fail "readback at $1"
+    fi
+}
+
+case $# in
+    0) ;;
+    1) [ "$1" = --prepare ] || fail 'usage: run [--prepare]' ;;
+    *) fail 'usage: run [--prepare]' ;;
+esac
+[ "$(/usr/bin/id -u)" = 0 ] || fail 'root required'
+for dir in /sys /sys/fs "$root"; do trusted "$dir"; done
+[ "$(/usr/bin/stat -fc %t -- "$root")" = 63677270 ] || fail 'expected cgroup v2'
+mounted=no
+while read -r id parent dev origin path options rest; do
+    case "$path" in
+        "$root")
+            [ "$origin" = / ] && [ "$mounted" = no ] || fail 'expected hierarchy root'
+            case ",$options," in *,rw,*) mounted=yes ;; *) fail 'read-only mount' ;; esac ;;
+        "$base"|"$base"/*) fail "overmount $path" ;;
+    esac
+done < /proc/self/mountinfo
+[ "$mounted" = yes ] || fail "missing mount $root"
+expect /proc/sys/kernel/io_uring_disabled 0
+control "$root/cgroup.procs"
+control "$root/cgroup.subtree_control"
+
+# Refuse a busy or delegated branch before touching even the root controllers.
+if [ -e "$base" ] || [ -L "$base" ]; then vacant; fi
+enable "$root"
+if [ ! -e "$base" ]; then /usr/bin/mkdir -- "$base"; fi
+vacant
+for name in memory.max memory.high memory.swap.max memory.peak pids.max pids.peak; do
+    control "$base/$name"
+done
+enable "$base"
+vacant
+[ "$#" = 0 ] || exit 0
+# No periodic writes. Stopping this service must leave every login intact.
+exec /usr/bin/sleep infinity

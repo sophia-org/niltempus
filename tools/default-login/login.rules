@@ -1,0 +1,10 @@
+// The executable also requires no arguments, the selected release, an
+// active foreground Linux VT and the corresponding local elogind session.
+polkit.addRule(function(action, subject) {
+    if (action.id !== "org.sophia.login.@id@") return;
+    if (subject.user === "niltempus" && subject.local && subject.active &&
+        action.lookup("user") === "root" &&
+        action.lookup("program") === "/opt/sophia-niltempus-desktop/releases/@id@/bin/sophia-pull-login")
+        return polkit.Result.YES;
+    return polkit.Result.NO;
+});
