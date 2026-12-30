@@ -179,7 +179,7 @@ On the Mini run
 ```
 
 Elsewhere use the same clones as the refusal test and the full guest
-build prerequisites. Use Sophia `962c10f3b` or later, PureDarwin
+build prerequisites. Use Sophia `4a9a12b76` or later, PureDarwin
 `5fce239` and the Procage fork at `2c8188c`. The development guest
 uses the single-program sandbox. Set `KC` to its kernel collection.
 
@@ -187,15 +187,18 @@ uses the single-program sandbox. Set `KC` to its kernel collection.
 python3 -B tools/puredarwin/attach.py "$SOPHIA" "$BEMENU" "$SDK" "$PD" "$PROCAGE" "$KC" "$BUNDLE"
 ```
 
-The owner starts Bemenu's headless login check twice on each system.
-It must verify the Factotum principal and generation, see the first
-authenticated walk to `api` and revoke each registration. The second
-launch must reject the old authority. A guest code-signing error fails
-the run. See the [results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#protected-launcher-login).
+The runner builds two headless clients from the same Bemenu sources.
+The revision 7 test client must authenticate, read `api`, negotiate
+the launcher role and check the welcome and limits before acknowledging
+them. Repeat with a new Factotum registration. The old authority must
+fail. The second client uses the installed launcher's revision 10 offer.
+Without an image channel Sophia must refuse it. Require all three
+launches to retire and reject any guest code-signing error.
+See the [results](../investigations/uykok5x2-puredarwin-desktop-starting-evidence.md#protected-launcher-negotiation).
 
-The next test needs a shell export that can answer the `api` walk.
-Check negotiation and the portable CPU image path before adding the
-shortcut or catalog actions.
+Next, verify a CPU image from the protected launcher using Sophia's
+portable pixel work. Keep the installed launcher's requirements intact.
+Check the shortcut and catalog actions once pixels reach the guest.
 
 ### Portable Session prerequisite
 

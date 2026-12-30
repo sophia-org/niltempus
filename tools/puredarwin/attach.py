@@ -1,4 +1,4 @@
-"""Check two protected launcher logins on macOS and the full development guest."""
+"""Check protected launcher negotiation on macOS and the full development guest."""
 import argparse
 from contextlib import chdir
 import hashlib
@@ -13,14 +13,14 @@ from launcher import prepare
 
 class Attach:
     def files(self):
-        # The full control hook copies the client to /channel-probe. Procage
-        # compiles its own profile, so the second input is unused.
-        Path("unused").touch()
-        return [("session", "rust-launch"), ("client", "channel-probe"), ("unused", "probe.sb")]
+        # The control hook copies both inputs to /. Procage compiles its
+        # own profile, so the second slot can hold the owned-ring client.
+        return [("session", "rust-launch"), ("client7", "channel-probe"), ("client10", "probe.sb")]
 
     def check(self, log):
-        expected = [b"SHELL admitted 1 api", b"SHELL retired 1",
-                    b"SHELL admitted 2 api", b"SHELL retired 2"]
+        expected = [b"SHELL acknowledged 1 r7 limits", b"SHELL retired 1",
+                    b"SHELL acknowledged 2 r7 limits", b"SHELL retired 2",
+                    b"SHELL refused 3 owned-ring", b"SHELL retired 3"]
         records = [line for line in log.splitlines() if line.startswith(b"SHELL ")]
         if records != expected or b"cs_invalid_page" in log:
             raise ValueError(f"protected launcher check failed {log[-1200:]!r}")
@@ -29,10 +29,11 @@ class Attach:
 def build(args):
     test = "tests/sophia/private.c"
     libs = prepare(args.bemenu, args.sdk, test)
-    sp.run(["clang", "-arch", "arm64", "-std=c99", "-D_DARWIN_C_SOURCE", "-O2",
-            "-Wall", "-Wextra", "-Werror", "-Ilib", test, "lib/renderers/sophia/files_login.c",
-            *libs, "-o", "client"], check=True)
-    sp.run(["codesign", "--verify", "client"], check=True)
+    for name, flags in (("client7", ["-DBM_SOPHIA_PRIVATE_TEST_R7"]), ("client10", [])):
+        sp.run(["clang", "-arch", "arm64", "-std=c99", "-D_DARWIN_C_SOURCE", "-O2",
+                "-Wall", "-Wextra", "-Werror", *flags, "-Ilib", test,
+                "lib/renderers/sophia/files_login.c", *libs, "-o", name], check=True)
+        sp.run(["codesign", "--verify", name], check=True)
     cargo = Path(sp.check_output(["rustup", "which", "cargo"], cwd=args.sophia, text=True).strip())
     env = dict(os.environ, PATH=f"{cargo.parent}:{os.environ['PATH']}", CARGO_SLOTS="1",
                LIBRARY_PATH=sp.check_output(["brew", "--prefix", "libxkbcommon"], text=True).strip() + "/lib")
@@ -45,7 +46,7 @@ def build(args):
          'cp "$CARGO_TARGET_DIR/debug/examples/private_shell_session" "$1/host"',
          "build-host", Path.cwd())
     slot("tools/darwin/build-private-session", args.puredarwin, args.procage, Path.cwd(), "shell")
-    for name in ("client", "host", "session"):
+    for name in ("client7", "client10", "host", "session"):
         print(name, "SHA256", hashlib.sha256(Path(name).read_bytes()).hexdigest(), flush=True)
 
 
@@ -62,10 +63,10 @@ def main():
     probe = Attach()
     with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
         build(args)
-        probe.check(sp.check_output(["./host", Path("client").resolve()], timeout=30))
-        print("PASS  macOS protected launcher attach, restart and retirement", flush=True)
+        probe.check(sp.check_output(["./host", Path("client7").resolve(), Path("client10").resolve()], timeout=30))
+        print("PASS  macOS protected launcher r7 limits, restart and r10 refusal", flush=True)
         pd.boot(None, None, probe, guest)
-        print("PASS  PureDarwin protected launcher attach, restart and retirement")
+        print("PASS  PureDarwin protected launcher r7 limits, restart and r10 refusal")
 
 
 if __name__ == "__main__":

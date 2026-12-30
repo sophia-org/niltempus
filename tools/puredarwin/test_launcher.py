@@ -17,10 +17,11 @@ class LauncherLog(unittest.TestCase):
 
 class ProtectedLog(unittest.TestCase):
     def test_fresh_launch_after_retirement(self):
-        steps = [b"SHELL admitted 1 api", b"SHELL retired 1",
-                 b"SHELL admitted 2 api", b"SHELL retired 2"]
+        steps = [b"SHELL acknowledged 1 r7 limits", b"SHELL retired 1",
+                 b"SHELL acknowledged 2 r7 limits", b"SHELL retired 2",
+                 b"SHELL refused 3 owned-ring", b"SHELL retired 3"]
         Attach().check(b"\r\r\nservice startup\r\r\n".join(steps))
-        for bad in (steps[:-1], steps + steps, steps[::-1], steps[:2] * 2,
+        for bad in (steps[:-1], steps + steps, steps[::-1], steps[:2] * 2, steps[:4], steps[:4] + steps[5:],
                     steps + [b"CODE SIGNING: cs_invalid_page"]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 Attach().check(b"\n".join(bad))

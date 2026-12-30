@@ -407,6 +407,37 @@ This leaves the cause in the graphics build open.
 | Mac owner | `b1c5429f3a65a13d6fb88f205e1e4e9bd3bec1e2492a096f6dd692ff0d032ca7` |
 | Guest owner | `40dabbe7e7d4687e66a5ebdbbb5b274e899c5c68532e2250b8b4760edde25c66` |
 
-The test root has no `api` file. It proves authentication through the
-first request. Shell negotiation, protected menu pixels, input and
-catalog activation remain open. The desktop pins have not changed.
+The first test root had no `api` file. That run ended at the first
+authenticated request.
+
+## Protected launcher negotiation
+
+On December 29, 2026, the [protected check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#authenticate-the-protected-launcher)
+passed on macOS and the full ARM64 development guest. Sophia
+[`4a9a12b76`](https://github.com/sophia-org/sophia/commit/4a9a12b76e5ea227dd0ad0d38d46823b9097c527)
+served the shell export. Both headless clients used Bemenu
+[`30c70c3`](https://github.com/sophia-org/bemenu/commit/30c70c3a919e51e386f2f6718fdb3599eb6aeede)
+and C SDK `331c4aa5` with the same kernel, compiler and Procage fork
+as the login test.
+
+The revision 7 test client read the welcome and limits and acknowledged
+the journal on both launches. The owner rejected stale authority on
+restart and released each reservation. The SDK can report
+`SOPHIA_9P_BUSY` while an acknowledgement is in flight. The test client
+keeps dispatching until the owner observes the acknowledgement.
+
+The normal revision 10 offer requires the owned ring. Sophia refused
+it because this guest has no authenticated image channel. No client
+retried at a lower revision. The full executable passed its separate
+authentication refusal test on macOS and the stock guest. The desktop
+pins stayed put.
+
+| Artifact | SHA256 |
+| --- | --- |
+| Revision 7 client | `3da67e1b903178efcbaaa6503c96e0c0120a0be9f9b0cc54d3b757db5a844498` |
+| Revision 10 client | `439b1a6ca26fec8a0dadfe73cb7f6888ff188574e7a3f933dcf7c9e41d64f7c6` |
+| Mac owner | `66c7afe8fe323e22633714ed0d37ed99090de26be861ce528ee464012a258380` |
+| Guest owner | `2ac1ff4798e54dbd84cfab1494ee18e4c45124423af87d8210fd5f4555b87a40` |
+
+No signing warning appeared in the protected run. Protected pixels,
+input and catalog activation remain open.
