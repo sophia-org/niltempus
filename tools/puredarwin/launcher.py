@@ -10,7 +10,7 @@ import tempfile
 
 from menu import compile_menu, guest_libraries
 
-BEMENU = "30c70c3a919e51e386f2f6718fdb3599eb6aeede"
+BEMENU = "0e02174a0c69f1643773e3c918132a1d67ea59e0"
 SDK = "331c4aa5a4bec4f17d2890932aff62fe652289e8"
 PASSED = b"Bemenu shell/launcher Tauth refused, no retry, stop passed"
 

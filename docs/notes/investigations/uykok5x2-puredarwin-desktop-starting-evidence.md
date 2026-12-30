@@ -441,3 +441,40 @@ pins stayed put.
 
 No signing warning appeared in the protected run. Protected pixels,
 input and catalog activation remain open.
+
+## Protected launcher allocation
+
+On December 29, 2026, the [protected check](../plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#authenticate-the-protected-launcher)
+passed on macOS and the full ARM64 development guest. Sophia
+[`bc45ed9f7`](https://github.com/sophia-org/sophia/commit/bc45ed9f7bd38e0dc7e79509017cb7ebdaa126be)
+supplied the opening, catalog and display facts. Bemenu
+[`0e02174`](https://github.com/sophia-org/bemenu/commit/0e02174a0c69f1643773e3c918132a1d67ea59e0)
+used its normal catalog, menu, sizing and geometry code in a revision 7
+test client. The kernel, compiler, Procage fork and C SDK matched the
+negotiation run.
+
+Each catalog offered two labels. Only one was available. Bemenu checked
+that only that item appeared in its model and that the selected slot
+belonged to this connection and catalog generation. At unit scale,
+the 50 percent coverage limit bounded the requested height.
+
+| Launch | Selected label | Supplied output | Acknowledged surface |
+| --- | --- | --- | --- |
+| 1 | Editor | 640 × 360 | 640 × 180 |
+| 2 | Viewer | 480 × 320 | 480 × 160 |
+
+Two disposable Mac builds expected the wrong label or height. Neither
+passed. The normal revision 10 request still failed without the image
+channel. The regular executable passed the separate authentication
+refusal test on macOS and the stock guest.
+
+| Artifact | SHA256 |
+| --- | --- |
+| Revision 7 client | `6d1e66391823e7e109f1cf70cde19018c3b0b6d2c28b32b0a9255cb7770b8dd2` |
+| Revision 10 client | `5b587f44a09b8d3e2a9667872c25dc2bd82cf5679256aa9f4cbeb6a560c40741` |
+| Mac owner | `1779fd58b30eaa186be58c8140fd8d716902b3df2138e74410762e713d0822a4` |
+| Guest owner | `04fd33df482a357cb339f8ed8bc1ea569daf14214dd6f3ebc408c874fb0d9f7a` |
+
+The protected check still ends before painting. The standalone CPU
+preview exercises the raster separately. Neither run establishes
+protected pixel delivery, keyboard focus or activation.

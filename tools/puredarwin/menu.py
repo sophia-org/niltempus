@@ -25,18 +25,24 @@ def build(repo):
     return Path("menu")
 
 
-def compile_menu(repo, executable, extra):
+def compile_core(repo, executable, extra, flags=()):
     lib = repo / "lib"
     sources = [lib / f"{name}.c" for name in
                ("filter", "item", "library", "list", "menu", "vim", "util", "3rdparty/cdl")]
-    sources.extend(lib / "renderers/sophia" / f"{name}.c" for name in ("fonts", "input", "raster"))
-    flags = sp.check_output(["pkg-config", "--cflags", "--libs-only-L", "pangocairo", "fontconfig"],
-                            text=True)
     sp.run(["clang", "-arch", "arm64", "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror",
             "-Wno-unknown-warning-option", "-D_DARWIN_C_SOURCE", "-I", lib,
             '-DBM_VERSION="guest"', '-DBM_PLUGIN_VERSION="guest"', '-DINSTALL_LIBDIR="/usr/lib"',
-            *shlex.split(flags), *sources, *extra, "-lpangocairo-1.0", "-lpango-1.0",
-            "-lcairo", "-lgobject-2.0", "-lglib-2.0", "-lfontconfig", "-lz", "-o", executable], check=True)
+            *flags, *sources, *extra, "-o", executable], check=True)
+
+
+def compile_menu(repo, executable, extra):
+    lib = repo / "lib"
+    sources = [lib / "renderers/sophia" / f"{name}.c" for name in ("fonts", "input", "raster")]
+    flags = sp.check_output(["pkg-config", "--cflags", "--libs-only-L", "pangocairo", "fontconfig"],
+                            text=True)
+    libraries = ["-lpangocairo-1.0", "-lpango-1.0", "-lcairo", "-lgobject-2.0", "-lglib-2.0",
+                 "-lfontconfig", "-lz"]
+    compile_core(repo, executable, [*sources, *extra, *libraries], shlex.split(flags))
 
 
 def guest_libraries(executable):

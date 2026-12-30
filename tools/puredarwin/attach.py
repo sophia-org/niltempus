@@ -1,4 +1,4 @@
-"""Check protected launcher negotiation on macOS and the full development guest."""
+"""Check protected launcher allocations on macOS and the full development guest."""
 import argparse
 from contextlib import chdir
 import hashlib
@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from launcher import prepare
+from menu import compile_core
 
 
 class Attach:
@@ -18,8 +19,8 @@ class Attach:
         return [("session", "rust-launch"), ("client7", "channel-probe"), ("client10", "probe.sb")]
 
     def check(self, log):
-        expected = [b"SHELL acknowledged 1 r7 limits", b"SHELL retired 1",
-                    b"SHELL acknowledged 2 r7 limits", b"SHELL retired 2",
+        expected = [b"SHELL acknowledged 1 r7 limits", b"SHELL allocated 1 640x180", b"SHELL retired 1",
+                    b"SHELL acknowledged 2 r7 limits", b"SHELL allocated 2 480x160", b"SHELL retired 2",
                     b"SHELL refused 3 owned-ring", b"SHELL retired 3"]
         records = [line for line in log.splitlines() if line.startswith(b"SHELL ")]
         if records != expected or b"cs_invalid_page" in log:
@@ -29,10 +30,11 @@ class Attach:
 def build(args):
     test = "tests/sophia/private.c"
     libs = prepare(args.bemenu, args.sdk, test)
+    renderer = Path("lib/renderers/sophia")
+    sources = [renderer / f"{name}.c" for name in
+               ("files_login", "files_objects", "files_allocation", "catalog")]
     for name, flags in (("client7", ["-DBM_SOPHIA_PRIVATE_TEST_R7"]), ("client10", [])):
-        sp.run(["clang", "-arch", "arm64", "-std=c99", "-D_DARWIN_C_SOURCE", "-O2",
-                "-Wall", "-Wextra", "-Werror", *flags, "-Ilib", test,
-                "lib/renderers/sophia/files_login.c", *libs, "-o", name], check=True)
+        compile_core(Path("."), name, [test, *sources, *libs], flags)
         sp.run(["codesign", "--verify", name], check=True)
     cargo = Path(sp.check_output(["rustup", "which", "cargo"], cwd=args.sophia, text=True).strip())
     env = dict(os.environ, PATH=f"{cargo.parent}:{os.environ['PATH']}", CARGO_SLOTS="1",
@@ -64,9 +66,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
         build(args)
         probe.check(sp.check_output(["./host", Path("client7").resolve(), Path("client10").resolve()], timeout=30))
-        print("PASS  macOS protected launcher r7 limits, restart and r10 refusal", flush=True)
+        print("PASS  macOS protected launcher r7 catalog and allocation, restart and r10 refusal", flush=True)
         pd.boot(None, None, probe, guest)
-        print("PASS  PureDarwin protected launcher r7 limits, restart and r10 refusal")
+        print("PASS  PureDarwin protected launcher r7 catalog and allocation, restart and r10 refusal")
 
 
 if __name__ == "__main__":
