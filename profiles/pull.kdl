@@ -1,4 +1,4 @@
-// Hagia daily login: Lom bar + Bemenu launcher, no dock or test startup.
+// Hagia daily login: Konche bar + Bemenu launcher, no dock or test startup.
 schema 1
 policy {
     // Triad: workspaces.default-layout "scroller"

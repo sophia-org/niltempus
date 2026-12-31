@@ -388,7 +388,22 @@ package. The bar is Konche and needs one output. Its executable is a
 launcher that clears the environment, gives the shell an empty home and
 names Quickshell, its QML and its fonts by store path. `konche-closure`
 records the content hash of every store path the launcher can reach, so
-review that file and the launcher together. A popout must fit the output, the advertised
+review that file and the launcher together.
+
+Before the first login, write the bar's settings file. Session refuses to
+start the desktop when it is missing.
+
+```sh
+mkdir -p ~/.config/konche
+echo 'timezone America/New_York' > ~/.config/konche/settings
+```
+
+Each line holds a name and a value. `timezone` takes a name from the tz
+database and is the only setting. An empty file gives a clock in UTC. The bar
+reports an unknown name or zone in the session log and ignores it. The file is
+read as data and no program in it is run.
+
+A popout must fit the output, the advertised
 image and scene budgets and the 1024-pixel limit on each dimension.
 The bar and its popout share one pixel source. A lock dismisses the
 popout and leaves the bar running.

@@ -152,9 +152,10 @@
         dockConfig = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop/provlita.kdl";
       });
       components = {
-        ${barName} = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
         bemenu-sophia = "${bemenu.packages.${system}.bemenu-sophia}/bin/bemenu-sophia";
         kleis = "${kleis.packages.${system}.default}/bin/kleis";
+      } // lib.optionalAttrs (!pulling) {
+        lom = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
       } // lib.optionalAttrs pulling (lib.genAttrs pull.names
         (name: "${pull.clients}/bin/${name}")) // lib.optionalAttrs withDock { provlita = "${provlitaPackage}/bin/provlita"; };
 
