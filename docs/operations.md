@@ -3,7 +3,7 @@
 
 This is the operator runbook for an immutable desktop release installed below
 `/opt/sophia-niltempus-desktop`. The ordinary desktop is the native Hagia WM
-with the Lom bar and the Bemenu launcher over 9P2000.L.
+with Konche as its bar and launcher over 9P2000.L.
 Sophia does not package or run an unmodified legacy X11 WM as policy.
 
 ## Support Boundary
@@ -19,7 +19,6 @@ An installed candidate requires:
 - an absolute, user-owned `XDG_RUNTIME_DIR`;
 - a working libseat provider and readable udev input discovery;
 - atomic KMS plus GBM/Mesa, libdrm, libudev, libinput, and libxkbcommon;
-- Bubblewrap 0.11.2 or newer at `/usr/bin/bwrap` for Hagia/Narthex;
 - Bash, Python 3, GNU core utilities, procps, Kitty, Helium, and xterm.
 
 X11 applications connect to Sophia's X Authority. Hagia connects directly to

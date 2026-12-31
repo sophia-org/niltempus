@@ -235,7 +235,7 @@ fn extra_files_are_laid_out_and_sealed_and_bad_paths_are_refused() {
     use std::os::unix::fs::PermissionsExt;
     let dir = Dir::new("nix-extra");
     let assembly = assembly(&dir.0);
-    let tool = dir.0.join("lom");
+    let tool = dir.0.join("konche");
     let profile = dir.0.join("desktop.kdl");
     fs::write(&tool, "#!/bin/sh\nexit 0\n").unwrap();
     fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
@@ -243,7 +243,7 @@ fn extra_files_are_laid_out_and_sealed_and_bad_paths_are_refused() {
     let out = dir.0.join("nix-release");
     let mut args = arguments(&assembly, &out);
     args.push("--verifier-interpreter=/bin/bash".to_owned());
-    args.push(format!("--file=target/release/lom={}", tool.display()));
+    args.push(format!("--file=target/release/konche={}", tool.display()));
     args.push(format!(
         "--file=share/sophia-niltempus-desktop/desktop.kdl={}",
         profile.display()
@@ -261,10 +261,10 @@ fn extra_files_are_laid_out_and_sealed_and_bad_paths_are_refused() {
     let files = contents(&out);
     let manifest = String::from_utf8(files["manifest"].0.clone()).unwrap();
     assert!(manifest.contains("\nrelease_id=niltempus-0123456789abcdef0123\n"));
-    assert_eq!(files["target/release/lom"].1, 0o755);
+    assert_eq!(files["target/release/konche"].1, 0o755);
     assert_eq!(files["share/sophia-niltempus-desktop/desktop.kdl"].1, 0o644);
     let sums = String::from_utf8(files["SHA256SUMS"].0.clone()).unwrap();
-    assert!(sums.contains("  target/release/lom\n"));
+    assert!(sums.contains("  target/release/konche\n"));
     assert!(sums.contains("  share/sophia-niltempus-desktop/desktop.kdl\n"));
 
     for (dest, expected) in [

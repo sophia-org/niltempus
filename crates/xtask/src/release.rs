@@ -224,7 +224,7 @@ pub const SESSIONS: [(&str, &str, &str, &str); 8] = [
     (
         "sophia-niltempus-desktop",
         "Sophia niltempus Desktop",
-        "Hagia, Lom and Bemenu over 9P2000.L",
+        "Hagia and Konche over 9P2000.L",
         "sophia-niltempus-desktop-session",
     ),
     (

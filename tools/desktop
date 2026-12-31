@@ -44,6 +44,8 @@ cmd_install() {
     [ -n "$out" ] || out=$(nix build --no-link --print-out-paths "$repo#desktop")
     out=$(readlink -f "$out")
     [[ $out == /nix/store/* ]] || die "$out is not a Nix store path"
+    # Its login needs a system rule that only its own activation installs.
+    [ ! -e "$out/bin/sophia-pull-login" ] || die "install this release with the activation in tools/default-login"
     id=$(sed -n 's/^release_id=//p' "$out/manifest")
     [[ $id =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "no release_id in $out/manifest"
     # The root is made under the lock, so a concurrent prune cannot remove it.

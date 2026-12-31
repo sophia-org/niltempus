@@ -18,6 +18,8 @@
   '';
   pull-default = pkgs.runCommand "sophia-pull-default" {} ''
     mkdir -p "$out"
+    # Nothing this login can reach may be a retired client.
+    bash ${./check-retired.sh} ${desktop} ${pkgs.closureInfo { rootPaths = [ desktop ]; }}/store-paths
     cp ${../tools/default-login/run} "$out/run"
     for name in login.policy login.rules; do
       substitute "${../tools/default-login}/$name" "$out/$name" \

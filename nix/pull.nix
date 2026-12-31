@@ -1,4 +1,4 @@
-# The operator's explicit Void profile is separate from the daily packages and WM trials.
+# The desktop from one set of pins and independently reviewed client bytes.
 { pkgs, system, craneLib, desktopFor }:
 { pins, review ? null }:
 let
@@ -7,7 +7,6 @@ let
   sources = {
     sophia = github "sophia" pins.sophia;
     konche = github "konche" pins.konche;
-    bemenu = github "bemenu" pins.bemenu;
     hagia = github "hagia" "eb3697707787f207d4a9a062618dc0c77e5a95fa";
     kleis = github "kleis" "a122e3339060ea95677e8247d1e418fed32a8a1c";
     narthex = github "narthex" "90402cb28e7fa965448613394d2ed905b4d79270";
@@ -39,7 +38,6 @@ let
     assert policy.locked [ "sophia-application-client" ] (lock demo);
     import ./pull-clients.nix {
       inherit pkgs craneLib;
-      inherit (sources) bemenu;
       konche = sources.konche.packages.${system}.konche;
       demo = demo.outPath;
       services = services.outPath;

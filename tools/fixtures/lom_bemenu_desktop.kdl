@@ -1,4 +1,4 @@
-// Hagia daily login: Konche bar + Bemenu launcher, no dock; starts only the sound server.
+// Hagia daily login: Lom bar + Bemenu launcher, no dock or test startup.
 schema 1
 policy {
     // Triad: workspaces.default-layout "scroller"
@@ -48,7 +48,7 @@ shell {
     enabled #true
     content #true
     content-input #true
-    panel 26
+    panel 24
     gpu denied
 }
 shortcut {
@@ -69,30 +69,9 @@ shortcut {
     // through F12 belong to virtual-terminal switching, so use a letter chord.
     bind Ctrl+Alt+Shift+r session:restart-wm
     bind Super+Return session:spawn-terminal
-    bind Super+F9 { launch "focus-demo"; }
-    bind Super+F10 { launch "colour-c"; }
-    bind Super+F11 { launch "colour-rs"; }
     bind Super+b session:spawn-browser
     bind Super+p session:window-switcher
     bind Super+q session:close-window
-    // Media keys. A profile file replaces the compiled one, so they are listed
-    // here. A key whose program is missing does nothing. A Sophia before t430
-    // does not know these names and ends the login over them.
-    bind "XF86AudioRaiseVolume" label="Volume up" group="Media" while-locked=#true repeat=#true { exec "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
-    bind "XF86AudioLowerVolume" label="Volume down" group="Media" while-locked=#true repeat=#true { exec "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-    bind "XF86AudioMute" label="Mute" group="Media" while-locked=#true { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    // The same three for a keyboard without media keys. One step for each
-    // press, and not on the lock screen: Sophia allows both only for media keys.
-    bind Super+Alt+Up label="Volume up" group="Media" { exec "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
-    bind Super+Alt+Down label="Volume down" group="Media" { exec "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-    bind Super+Alt+m label="Mute" group="Media" { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    bind "XF86AudioMicMute" label="Mute microphone" group="Media" { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
-    bind "XF86MonBrightnessUp" label="Brighter" group="Media" while-locked=#true repeat=#true { exec "brightnessctl" "set" "5%+"; }
-    bind "XF86MonBrightnessDown" label="Darker" group="Media" while-locked=#true repeat=#true { exec "brightnessctl" "set" "5%-"; }
-    bind "XF86AudioPlay" label="Play or pause" group="Media" { exec "playerctl" "play-pause"; }
-    bind "XF86AudioStop" label="Stop" group="Media" { exec "playerctl" "stop"; }
-    bind "XF86AudioNext" label="Next track" group="Media" { exec "playerctl" "next"; }
-    bind "XF86AudioPrev" label="Previous track" group="Media" { exec "playerctl" "previous"; }
     // Triad: focus-left/down/right/up. Hagia names the axis it moves along —
     // columns are the left/right axis, the focused column the up/down one.
     bind Super+h policy:focus-column-prev
@@ -281,37 +260,19 @@ shortcut {
 }
 session {
     window-manager "@hagia@"
+    // Keep the development GPU outside this desktop even without its seat1 rule.
+    exclude-gpu "pci-0000:16:00.0"
     // Admits host scripting for WM reloads.
     control "host-admin"
-    // Super+F12 lets one agent use the whole desktop, and ends it again: every
-    // native window, every application below, and the window actions. X windows,
-    // such as the browser, only with a `passphrase` entry, which is not set here.
-    // It waits while you use the keyboard or mouse. Pause, the lock, logout and
-    // the time end it too. State: the `agent` file.
-    agent-access chord="Super+F12" minutes=15 reach="desktop"
     application "terminal" { exec "/usr/bin/kitty"; }
-    // Native windows (Sophia t469). The namespace recipe is in config.native.kdl.
-    application "focus-demo" { exec "@focusDemo@" "--native"; }
-    application "colour-c" { exec "@colourC@" "--native"; }
-    application "colour-rs" { exec "@colourRs@" "--native"; }
-    // The sound server, for this login. Its own settings start its session manager
-    // and its PulseAudio side. Where it is missing, only sound is missing.
-    application "sound" { exec "/usr/bin/pipewire"; }
     terminal "terminal"
     browser "brave-origin"
-    // The bar reads these and can change only the volume. Without a battery or a
-    // sound server its icon is hidden. It has no network of its own.
-    service-provider "power" "battery" { executable "@batteryProvider@"; }
-    service-provider "sound" "volume" { executable "@volumeProvider@"; }
-    service-provider "link" "network" { executable "@networkProvider@"; }
     shell-component "panel" "bar" {
-        executable "@konche@"
+        executable "@lom@"
         transport "9p2000.L"
-        config "/home/niltempus/.config/konche/settings"
-        gpu "denied"
-        reservation "top" 26
-        services "battery" "volume" "network"
-        service-actions "volume"
+        config "/home/niltempus/.config/lom/config.kdl"
+        gpu "direct"
+        reservation "top" 24
     }
     shell-component "menu" "application-launcher" {
         executable "@bemenu@"
@@ -325,7 +286,7 @@ session {
         // The granted render node: kleis draws Matrix frames offscreen on it.
         gpu "direct"
     }
-    startup "sound"
+    startup
 }
 input {
     keyboard {
@@ -360,27 +321,28 @@ input {
 output {
     availability "adaptive"
     fallback-policy-key 1
-    named DP-2 {
+    named DP-1 {
         gpu "pci-0000:03:00.0"
         policy-key 1
         mode "2560x1440@120"
-        scale 1
+        scale auto
         position 0 0
         enabled #true
         focus-at-startup #true
-        vrr 0
+        vrr 1
     }
-    named HDMI-A-2 {
-        gpu "pci-0000:16:00.0"
+    named HDMI-A-1 {
+        gpu "pci-0000:03:00.0"
         policy-key 2
         mode "1920x1080@60"
         scale 1
         position 2560 0
         enabled #true
+        focus-at-startup #false
         vrr 0
     }
-    named DP-1 { enabled #false; }
-    named HDMI-A-1 { enabled #false; }
+    // Keep the development connector dark as well as excluding its GPU above.
+    named HDMI-A-2 { enabled #false; }
     // Unnamed outputs stay off unless a fallback is needed to reach the desktop.
     inherit-sophia #false
 }

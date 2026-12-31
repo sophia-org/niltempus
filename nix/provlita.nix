@@ -1,5 +1,13 @@
-{ pkgs, craneLib, source, vulkanLoader }:
+{ pkgs, craneLib, source }:
 let
+  # Mesa's own drivers by path, never the host's.
+  vulkanLoader = pkgs.vulkan-loader.overrideAttrs (old: {
+    cmakeFlags = builtins.filter (flag: !pkgs.lib.hasPrefix "-DSYSCONFDIR=" flag) old.cmakeFlags ++ [
+      "-DSYSCONFDIR=${pkgs.mesa}/share"
+      "-DFALLBACK_DATA_DIRS=${placeholder "out"}/share"
+      "-DFALLBACK_CONFIG_DIRS=${placeholder "out"}/etc/xdg"
+    ];
+  });
   common = {
     src = pkgs.lib.cleanSourceWith {
       src = source;
@@ -16,9 +24,9 @@ let
 in craneLib.buildPackage (common // {
   cargoArtifacts = craneLib.buildDepsOnly common;
   doCheck = false;
-  # The protected process receives no ambient loader configuration. Use the
-  # same pinned Mesa/loader closure as Lom, never the host's Vulkan libraries.
+  # The protected process receives no ambient loader configuration.
   postFixup = ''
     patchelf --add-rpath ${vulkanLoader}/lib $out/bin/provlita
+    $out/bin/provlita check --config ${../profiles/provlita.kdl}
   '';
 })

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The niltempus desktop's login entry: Hagia over the 9P2000.L WM wire, with
-# Lom and Bemenu over files. The release carries every component and the
+# Konche as the bar and the launcher. The release carries every component and the
 # rendered profile (share/sophia-niltempus-desktop/desktop.kdl), so the
 # session takes nothing from the user's state.
 set -euo pipefail

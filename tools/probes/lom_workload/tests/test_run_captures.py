@@ -22,7 +22,7 @@ from verify_soak import Evidence
 
 REPOSITORY = HERE.parents[2]
 ENTRY = REPOSITORY / "tools/installed/sophia-niltempus-desktop-session"
-PROFILE = (REPOSITORY / "profiles/desktop.kdl").read_text().replace("scale auto", "scale 1")
+PROFILE = (REPOSITORY / "tools/fixtures/lom_bemenu_desktop.kdl").read_text().replace("scale auto", "scale 1")
 
 
 class PrivateFileTests(unittest.TestCase):

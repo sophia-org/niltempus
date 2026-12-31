@@ -1,28 +1,5 @@
 {
   "nodes": {
-    "bemenu": {
-      "inputs": {
-        "flake-utils": "flake-utils",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "nixpkgs-sophia": "nixpkgs-sophia"
-      },
-      "locked": {
-        "lastModified": 1792356183,
-        "narHash": "sha256-jOqhFfzU2d/C40lxboJsLtHxmNEV7xJpduDuKut9uMo=",
-        "owner": "sophia-org",
-        "repo": "bemenu",
-        "rev": "2a1a73fbec1e0c5552d965b3b7aa3fd6b2e4977b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "bemenu",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1790899423,
@@ -38,157 +15,7 @@
         "type": "github"
       }
     },
-    "crane_2": {
-      "locked": {
-        "lastModified": 1790899423,
-        "narHash": "sha256-THGtz65UGJU+sonZidRboyCMk+9DclpMF7pwL4uDV4M=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "47b6b27ed9a3a9181415e4367d0c30ab2a0e0250",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "type": "github"
-      }
-    },
-    "crane_3": {
-      "locked": {
-        "lastModified": 1790899423,
-        "narHash": "sha256-THGtz65UGJU+sonZidRboyCMk+9DclpMF7pwL4uDV4M=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "47b6b27ed9a3a9181415e4367d0c30ab2a0e0250",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "type": "github"
-      }
-    },
-    "flake-utils": {
-      "inputs": {
-        "systems": "systems"
-      },
-      "locked": {
-        "lastModified": 1705309234,
-        "narHash": "sha256-uNRRNRKmJyCRC/8y1RqBkqWBLM034y4qN7EprSdmgyA=",
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "rev": "1ef2e671c3b0c19053962c07dbda38332dcebf26",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "type": "github"
-      }
-    },
-    "hagia": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798734549,
-        "narHash": "sha256-cvaiIxDcvAbprouiYSmLapxHzR8ZEYNl9NjcmjKPMpw=",
-        "owner": "sophia-org",
-        "repo": "hagia",
-        "rev": "eb3697707787f207d4a9a062618dc0c77e5a95fa",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "hagia",
-        "type": "github"
-      }
-    },
-    "kleis": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798733918,
-        "narHash": "sha256-esDduDjK7U3OLY0I4JorBCcJN8ME5L7WAY6EDP3MImA=",
-        "owner": "sophia-org",
-        "repo": "kleis",
-        "rev": "a122e3339060ea95677e8247d1e418fed32a8a1c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "kleis",
-        "type": "github"
-      }
-    },
-    "lom": {
-      "inputs": {
-        "crane": "crane_2",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "rust-overlay": "rust-overlay"
-      },
-      "locked": {
-        "lastModified": 1792354871,
-        "narHash": "sha256-nCizaoXWJhkC/S7HesHkWRgcAT9dlbb84ElzgMUuTI4=",
-        "owner": "sophia-org",
-        "repo": "lom",
-        "rev": "9245bd05b95cec795819fbb9cee14b472722dc9a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "lom",
-        "type": "github"
-      }
-    },
-    "narthex": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798733920,
-        "narHash": "sha256-uEP4t4+AJqpe2YVvu4wn8CB+Db4na+UjYPqTUbPdIj8=",
-        "owner": "sophia-org",
-        "repo": "narthex",
-        "rev": "90402cb28e7fa965448613394d2ed905b4d79270",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "narthex",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
-      "locked": {
-        "lastModified": 1790822859,
-        "narHash": "sha256-69xHQhAeMAD2wDXO7T2pcOZIF9Sga2W+JkmY2a11Ops=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
-        "type": "github"
-      }
-    },
-    "nixpkgs-sophia": {
       "locked": {
         "lastModified": 1790822859,
         "narHash": "sha256-69xHQhAeMAD2wDXO7T2pcOZIF9Sga2W+JkmY2a11Ops=",
@@ -223,40 +50,13 @@
     },
     "root": {
       "inputs": {
-        "bemenu": "bemenu",
         "crane": "crane",
-        "hagia": "hagia",
-        "kleis": "kleis",
-        "lom": "lom",
-        "narthex": "narthex",
         "nixpkgs": "nixpkgs",
         "provlita": "provlita",
-        "rust-overlay": "rust-overlay_2",
-        "sophia": "sophia"
+        "rust-overlay": "rust-overlay"
       }
     },
     "rust-overlay": {
-      "inputs": {
-        "nixpkgs": [
-          "lom",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1791013993,
-        "narHash": "sha256-BiFPwFsbFnZH5GfWbQFKYuQNg+67aNQCoRSRNTeJFQc=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "7470661ba2b51156048af08464b82020223dc942",
-        "type": "github"
-      },
-      "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
@@ -273,65 +73,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "rust-overlay_3": {
-      "inputs": {
-        "nixpkgs": [
-          "sophia",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1791013993,
-        "narHash": "sha256-BiFPwFsbFnZH5GfWbQFKYuQNg+67aNQCoRSRNTeJFQc=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "7470661ba2b51156048af08464b82020223dc942",
-        "type": "github"
-      },
-      "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "sophia": {
-      "inputs": {
-        "crane": "crane_3",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "rust-overlay": "rust-overlay_3"
-      },
-      "locked": {
-        "lastModified": 1792549226,
-        "narHash": "sha256-M+FYZCzdonJ1Yk144FrwF3/OhZu8e9QsUmUZheS9S90=",
-        "owner": "sophia-org",
-        "repo": "sophia",
-        "rev": "1c9638093337012a9a0fb6597d9a0c4a785d4637",
-        "type": "github"
-      },
-      "original": {
-        "owner": "sophia-org",
-        "ref": "master",
-        "repo": "sophia",
-        "type": "github"
-      }
-    },
-    "systems": {
-      "locked": {
-        "lastModified": 1681028828,
-        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
-        "owner": "nix-systems",
-        "repo": "default",
-        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-systems",
-        "repo": "default",
         "type": "github"
       }
     }

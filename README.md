@@ -1,6 +1,7 @@
 # niltempus
 
-My desktop assembled from Sophia, Hagia, Lom, Bemenu and kleis. This
+My desktop assembled from Sophia, Hagia, Konche and kleis. Konche is the bar and
+the application launcher. This
 repository holds the flake that builds it, the desktop profile, the session
 launchers and the tests and physical gates for this choice of components. It
 is also an example for anyone assembling their own desktop. Sophia stays shell
@@ -10,15 +11,12 @@ and WM agnostic, and the C and Rust desktop SDKs are separate repositories.
 
 ```sh
 nix build .#desktop        # the whole release, as one store path
-tools/desktop install      # copy it into /opt and make it current; log in again
-tools/desktop rollback     # back to the previous release
+nix build .#pull-default   # the release with its activation and rollback
 ```
 
-Each component is a flake input, and `flake.lock` records exactly what a build
-contains; `nix flake update` moves the inputs to their branch heads. The
-profile is `profiles/desktop.kdl`. [Building and installing](docs/install.md)
-covers the release, the profile, rollback, pruning and building with work in
-progress.
+`nix/release.nix` pins the sources and holds the reviewed hashes of the clients.
+The profile is `profiles/desktop.kdl`. [Building and installing](docs/install.md)
+covers the release, the profile, installing and rollback.
 
 Conformance tests for Sophia's generic contracts stay in Sophia; tests of this
 desktop's components and their combinations live here. Session recipes select
@@ -26,7 +24,8 @@ shell components from the desktop profile.
 
 ## Documentation
 
-- [Building and installing](docs/install.md).
+- [Building and installing](docs/install.md), and
+  [earlier release records](docs/release-history.md).
 - [PureDarwin desktop plan](docs/notes/plans/qv6bqrkv-bring-niltempus-to-puredarwin.md)
   and [why keep the Niltempus components](docs/notes/decisions/ae6xvjl5-keep-the-niltempus-desktop-on-puredarwin.md).
   [Run the two-window demo](docs/notes/plans/qv6bqrkv-bring-niltempus-to-puredarwin.md#run-the-two-window-demo)
@@ -66,6 +65,9 @@ file still hashes to its pin. `cargo xtask audit-pins ABSOLUTE-SOPHIA-REPO`
 re-derives the copied files and contract digests from a Sophia clone.
 
 ## Attended Lom, launcher and dock gates
+
+These test Lom, Bemenu and Provlita as other clients of Sophia. The desktop above
+contains none of them.
 
 The 9P Lom runners (see [Lom content](docs/lom-content.md)) moved
 from Sophia (rule 13): the Lom GPU/content proof, the tty4 panel,
