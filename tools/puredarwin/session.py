@@ -16,9 +16,11 @@ def check_launch(wm, policy_9p=False):
         ({"PROBE_ROLE_FD": "0"}, "must not name standard IO"),
     ]
     if policy_9p:
-        for key in ("SOPHIA_WM_POLICY_CANDIDATE", "HAGIA_POLICY_CHECKPOINT",
+        for key in ("SOPHIA_WM_POLICY_CANDIDATE", "SOPHIA_WM_POLICY_CHECKPOINT",
                     "SOPHIA_WM_POLICY_PROFILE_ACTIVATION"):
-            cases.append(({key: ""}, "cannot select policy files"))
+            # Hagia still reads each name from before the rename. It refuses both.
+            for name in (key, key.replace("SOPHIA_WM_", "HAGIA_")):
+                cases.append(({name: ""}, "cannot select policy files"))
     for values, expected in cases:
         child = subprocess.run([wm], env={"SOPHIA_LAUNCH_AUTH_FD": "3", **values},
                                capture_output=True, text=True, timeout=5)
