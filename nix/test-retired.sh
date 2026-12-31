@@ -45,6 +45,19 @@ for name in lom lom-panel-sheet bemenu bemenu-sophia; do
     fresh; echo "/nix/store/00000000000000000000000000000000-$name-0.1.0" >> "$work/closure"; refuse "closure path $name" 1
 done
 fresh; echo 'config "/home/niltempus/.config/lom/config.kdl"' >> "$r/share/desktop.kdl"; refuse 'old settings path' 1
+# A listing that fails part way: first the names, then the files to search.
+real=$(command -v find); mkdir "$work/bin"
+cat > "$work/bin/find" <<EOF
+#!$BASH
+echo >> "$work/calls"
+"$real" "\$@"
+[[ \$(wc -l < "$work/calls") != "\$FAIL" ]]
+EOF
+chmod +x "$work/bin/find"
+for call in 1 2; do
+    fresh; : > "$work/calls"; FAIL=$call PATH=$work/bin:$PATH refuse "failed listing $call" 2
+    [[ $(wc -l < "$work/calls") == "$call" ]] || die "listing $call did not run"
+done
 fresh; : > "$work/closure"; refuse 'empty closure list' 2
 fresh; rm "$work/closure"; refuse 'missing closure list' 2
 fresh; rm -rf "$r"; refuse 'missing release' 2

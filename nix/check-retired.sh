@@ -25,7 +25,7 @@ for size in 1920x1080 2560x1440; do
         cmp -s -n ${#header} "$picture" <(printf %s "$header") || stop "not a $size picture: $picture"
     pictures+=(! -path "$picture")
 done
-mapfile -d '' files < <(find "$1" -type f "${pictures[@]}" -print0)
-found+=$(search -Ii "$retired" /dev/null "${files[@]}") || exit 2
+found+=$(find "$1" -type f "${pictures[@]}" -print0 |
+    { mapfile -d '' files; search -Ii "$retired" /dev/null "${files[@]}"; }) || stop "cannot search $1"
 [[ -z ${2:-} ]] || found+=$(search "$retired" "$2") || exit 2
 [[ -z $found ]] || { printf 'retired client in the desktop:\n%s\n' "${found:0:2000}" >&2; exit 1; }
