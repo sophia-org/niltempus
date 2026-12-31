@@ -319,8 +319,8 @@ session {
         gpu "denied"
     }
     application-catalog "installed"
-    // Wallpaper lines in ~/.config/sophia/desktop.kdl replace these; nothing
-    // else in that file is read.
+    // On each output, a matching wallpaper line in ~/.config/sophia/desktop.kdl
+    // replaces these; nothing else in that file is read.
     user-wallpaper #true
     // "exact" shows an image only at its own size. Every other display or
     // resolution, and a missing file, shows the colour.

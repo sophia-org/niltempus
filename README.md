@@ -80,9 +80,14 @@ session {
 
 The image is a PNG, JPEG or SVG with its full path. `fill` is the default and
 crops to cover the screen, `fit` shows the whole image with the colour around
-it, and `stretch` distorts it. Press Ctrl+Alt+R to apply a change. Without a
-wallpaper line you get the desktop's own picture. Niltempus reads nothing else
-from this file.
+it, and `stretch` distorts it. Press Ctrl+Alt+R to apply a change.
+
+`"*"` means every monitor. To set one monitor, use its name, such as `"DP-2"`,
+or its graphics card and name, such as `"pci-0000:03:00.0/DP-2"`. For each
+monitor the most exact of your lines is used: card and name, then name, then
+`"*"`. Any of them replaces the desktop's own picture there. A monitor that
+none of your lines match keeps the desktop's own picture. Niltempus reads
+nothing else from this file.
 
 ## Attended Lom, launcher and dock gates
 
