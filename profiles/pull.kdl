@@ -1,4 +1,4 @@
-// Hagia daily login: Konche bar + Bemenu launcher, no dock or test startup.
+// Hagia daily login: Konche bar + Bemenu launcher, no dock; starts only the sound server.
 schema 1
 policy {
     // Triad: workspaces.default-layout "scroller"
@@ -289,6 +289,9 @@ session {
     application "focus-demo" { exec "@focusDemo@" "--native"; }
     application "colour-c" { exec "@colourC@" "--native"; }
     application "colour-rs" { exec "@colourRs@" "--native"; }
+    // The sound server, for this login. Its own settings start its session manager
+    // and its PulseAudio side. Where it is missing, only sound is missing.
+    application "sound" { exec "/usr/bin/pipewire"; }
     terminal "terminal"
     browser "brave-origin"
     // The bar reads these and can change none of them. Without a battery or a
@@ -316,7 +319,7 @@ session {
         // The granted render node: kleis draws Matrix frames offscreen on it.
         gpu "direct"
     }
-    startup
+    startup "sound"
 }
 input {
     keyboard {
