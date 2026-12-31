@@ -278,6 +278,12 @@ session {
     window-manager "@hagia@"
     // Admits host scripting for WM reloads.
     control "host-admin"
+    // Super+F12 lets one agent use the whole desktop, and ends it again: every
+    // native window, every application below, and the window actions. X windows,
+    // such as the browser, only with a `passphrase` entry, which is not set here.
+    // It waits while you use the keyboard or mouse. Pause, the lock, logout and
+    // the time end it too. State: the `agent` file.
+    agent-access chord="Super+F12" minutes=15 reach="desktop"
     application "terminal" { exec "/usr/bin/kitty"; }
     // Native windows (Sophia t469). The namespace recipe is in config.native.kdl.
     application "focus-demo" { exec "@focusDemo@" "--native"; }
