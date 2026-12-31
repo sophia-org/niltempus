@@ -95,4 +95,3 @@ The full test suite and formatting checks pass. Sustained rain on both
 physical outputs still needs an attended check. Session evidence also shows
 Lom restarting while locked; that separate issue remains unresolved, and c43
 remains on hold.
-
