@@ -66,6 +66,24 @@ manifest and `Cargo.lock` agree on that one revision and that every copied
 file still hashes to its pin. `cargo xtask audit-pins ABSOLUTE-SOPHIA-REPO`
 re-derives the copied files and contract digests from a Sophia clone.
 
+## Your own wallpaper
+
+Put this in `~/.config/sophia/desktop.kdl`, or add the `wallpaper` line to the
+`session` block already there:
+
+```
+schema 1
+session {
+    wallpaper "*" color="#142E50" image="/home/you/picture.jpg" mode="fill"
+}
+```
+
+The image is a PNG, JPEG or SVG with its full path. `fill` is the default and
+crops to cover the screen, `fit` shows the whole image with the colour around
+it, and `stretch` distorts it. Press Ctrl+Alt+R to apply a change. Without a
+wallpaper line you get the desktop's own picture. Niltempus reads nothing else
+from this file.
+
 ## Attended Lom, launcher and dock gates
 
 These test Lom, Bemenu and Provlita as other clients of Sophia. The desktop above
