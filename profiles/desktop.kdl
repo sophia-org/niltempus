@@ -319,6 +319,11 @@ session {
         gpu "denied"
     }
     application-catalog "installed"
+    // An image must have the output's exact size. Every other display or mode,
+    // and a missing file, shows the colour.
+    wallpaper "*" color="#142E50"
+    wallpaper "pci-0000:03:00.0/DP-2" color="#142E50" image="@share@/wallpaper-2560x1440.ppm"
+    wallpaper "pci-0000:16:00.0/HDMI-A-2" color="#142E50" image="@share@/wallpaper-1920x1080.ppm"
     lock-provider {
         executable "@kleis@"
         config "/home/niltempus/.config/kleis/config.kdl"

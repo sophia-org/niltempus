@@ -56,6 +56,8 @@ shell components from the desktop profile.
   digests a client's SDK snapshot must carry.
 - `assets/fonts/` holds the pinned test font and its license, copied from
   Sophia at that revision.
+- `assets/wallpaper/` holds the source of the desktop background and its origin.
+  The build draws it at the exact size of each named output.
 - A Bemenu artifact is named only by explicit arguments and environment
   variables; no client checkout path is built in.
 

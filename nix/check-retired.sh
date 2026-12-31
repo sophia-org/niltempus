@@ -13,6 +13,19 @@ search() { local rc=0; grep -E "$@" || rc=$?; ((rc < 2)) || stop "cannot search 
 names=$(find "$1" -mindepth 1 -printf '%P %l\n') || stop "cannot list $1"
 [[ -n $names ]] || stop "nothing in $1"
 found=$(search "$retired" <<< "$names") || exit 2
-found+=$(search -rIi "$retired" "$1") || exit 2
+# Every file is read as text but the two backgrounds: their pixels can spell a
+# name. Each must be a whole picture, with no room for anything else.
+pictures=()
+for size in 1920x1080 2560x1440; do
+    picture=$1/share/sophia-niltempus-desktop/wallpaper-$size.ppm
+    [[ -e $picture || -L $picture ]] || continue
+    header=$(printf 'P6\n%s %s\n255\n.' "${size%x*}" "${size#*x}"); header=${header%.}
+    [[ -f $picture && ! -L $picture && -r $picture ]] || stop "cannot read $picture"
+    [[ $(stat -c %s "$picture") == $((${#header} + ${size%x*} * ${size#*x} * 3)) ]] &&
+        cmp -s -n ${#header} "$picture" <(printf %s "$header") || stop "not a $size picture: $picture"
+    pictures+=(! -path "$picture")
+done
+mapfile -d '' files < <(find "$1" -type f "${pictures[@]}" -print0)
+found+=$(search -Ii "$retired" /dev/null "${files[@]}") || exit 2
 [[ -z ${2:-} ]] || found+=$(search "$retired" "$2") || exit 2
 [[ -z $found ]] || { printf 'retired client in the desktop:\n%s\n' "${found:0:2000}" >&2; exit 1; }

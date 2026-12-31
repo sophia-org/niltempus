@@ -68,7 +68,9 @@
       installed = "/opt/sophia-niltempus-desktop/releases/${releaseId}/target/release";
       verifier = import ./nix/pull-login.nix { inherit pkgs; }
         "/opt/sophia-niltempus-desktop/releases/${releaseId}";
+      wallpaper = import ./nix/wallpaper.nix { inherit pkgs; source = ./assets/wallpaper/strait.svg; };
       profile = pkgs.replaceVars ./profiles/desktop.kdl {
+        share = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop";
         hagia = "${installed}/hagia";
         konche = "${installed}/konche";
         koncheLauncher = "${installed}/konche-launcher";
@@ -153,6 +155,8 @@
           --file=bin/sophia-pull-login=${verifier}/bin/login \
           ${lib.concatStringsSep " " (lib.mapAttrsToList
             (name: path: "--file=target/release/${name}=${path}") components)} \
+          --file=share/sophia-niltempus-desktop/wallpaper-2560x1440.ppm=${wallpaper}/wallpaper-2560x1440.ppm \
+          --file=share/sophia-niltempus-desktop/wallpaper-1920x1080.ppm=${wallpaper}/wallpaper-1920x1080.ppm \
           --file=share/sophia-niltempus-desktop/desktop.kdl=${profile}
         (cd "$out/target/release" && sha256sum --strict -c ${pull.manifest})
         bash ${./nix/check-retired.sh} "$out"

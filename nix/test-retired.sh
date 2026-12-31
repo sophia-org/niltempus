@@ -25,6 +25,19 @@ role() { awk -v role="shell-component $1 {" 'index($0, role) { on = 1 } on && /e
 
 fresh; accept
 echo 'blom lomond' > "$r/share/note"; accept   # Only words that contain the letters.
+# A background whose pixels spell a name, and each thing that is not one.
+{ printf 'P6\n1920 1080\n255\n lom '; head -c $((1920 * 1080 * 3 - 5)) /dev/zero | tr '\0' 9; } > "$work/drawn"
+d=share/sophia-niltempus-desktop; p=$d/wallpaper-1920x1080.ppm
+drawn() { fresh; mkdir "$r/$d"; cp "$work/drawn" "$r/${1:-$p}"; }
+drawn; accept
+echo '/opt/old/lom' > "$r/$d/desktop.kdl"; refuse 'a name beside the picture' 1
+drawn share/wallpaper-1920x1080.ppm; refuse 'a picture in another folder' 1
+drawn $d/wallpaper-1920x1081.ppm; refuse 'a picture of another name' 1
+drawn $d/wallpaper-2560x1440.ppm; refuse 'a picture of the wrong size' 2
+drawn; truncate -s -1 "$r/$p"; refuse 'a short picture' 2
+drawn; echo /opt/old/lom >> "$r/$p"; refuse 'a picture with text after it' 2
+drawn; printf 'P3' | dd of="$r/$p" conv=notrunc status=none; refuse 'another format' 2
+drawn; mv "$r/$p" "$r/$d/x"; ln -s x "$r/$p"; refuse 'a link to a picture' 2
 for name in lom lom-panel-sheet bemenu bemenu-sophia; do
     fresh; : > "$r/target/release/$name"; refuse "file $name" 1
     fresh; ln -s "/opt/old/$name" "$r/target/release/tool"; refuse "link to $name" 1
@@ -36,6 +49,7 @@ fresh; : > "$work/closure"; refuse 'empty closure list' 2
 fresh; rm "$work/closure"; refuse 'missing closure list' 2
 fresh; rm -rf "$r"; refuse 'missing release' 2
 if [[ $(id -u) != 0 ]]; then
+    drawn; chmod 000 "$r/$p"; refuse 'unreadable picture' 2
     fresh; chmod 000 "$r/share/desktop.kdl"; refuse 'unreadable file' 2
     fresh; chmod 000 "$r/share"; refuse 'unreadable directory' 2; chmod 755 "$r/share"
 fi
