@@ -2,23 +2,23 @@
 # review its files, then write their hashes here. A build never approves itself.
 {
   pins = {
-    sophia = "facd70285aefb11dc25575058cffe247de08ae32";
-    konche = "f9cb2eb28beea78eaf336bede589e77eb10467bf";
+    sophia = "164a196699df5c20dc54302e55943ea0e68181ba";
+    konche = "985dd2fe11a1fc1e6129bf8e841e5b7a1fefd216";
     focus = "3c7a5ab4e339130ef5ae7d5ef77d1ff07c181aff";
     focusNarHash = "sha256-LlJFY1l49wWqbMJWATUerIrfeEfPbbR0Vnq1FY5RVSE=";
   };
   # The pins again, written out: a changed pin has no review until its files have one.
   review = {
     pins = {
-      sophia = "facd70285aefb11dc25575058cffe247de08ae32";
-      konche = "f9cb2eb28beea78eaf336bede589e77eb10467bf";
+      sophia = "164a196699df5c20dc54302e55943ea0e68181ba";
+      konche = "985dd2fe11a1fc1e6129bf8e841e5b7a1fefd216";
       focus = "3c7a5ab4e339130ef5ae7d5ef77d1ff07c181aff";
       focusNarHash = "sha256-LlJFY1l49wWqbMJWATUerIrfeEfPbbR0Vnq1FY5RVSE=";
     };
     clients = {
-      konche = "05027b3af02615fee658b58481ab87c371bd1553d19701fe8f44274ba993c9ea";
-      konche-closure = "07fcb1078e251811e6b087fbf3f3638daa00b40fb238d67acc1339888399cf6f";
-      konche-launcher = "672e23ad990d2b53b631831ea7137dc093c92d1d988b4593b4dae6ec9d7ae104";
+      konche = "dcfe9a7e00caf12bac0ff7638b2810b7d2133f918657bd784e3aa72d69f27e04";
+      konche-closure = "f5dc7aebf64b37cfe509e61c8ccfe0dcb4ca172d2c6f14dc0b457e7d9f29c2f9";
+      konche-launcher = "6229d70a8f1b5ea74c25a09cb2e6030f1e98f24cb7eb32994a4353351d545ddf";
       sophia-battery = "46302cb8c154a896c33f05cb6dc25360f9b1054988be629d1d3c429e362edf2f";
       sophia-colour-c = "51d95697daf1b21346c6df77bf8f2b1756c48d3ee0e1e261aac917fe4f0a46eb";
       sophia-colour-rs = "c143a1a6178cff79122170a5f16ac0f3b7664ba7275a967f4c9bdb20143edebf";
