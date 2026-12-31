@@ -294,6 +294,7 @@ session {
     shell-component "panel" "bar" {
         executable "@konche@"
         transport "9p2000.L"
+        config "/home/niltempus/.config/konche/settings"
         gpu "denied"
         reservation "top" 26
     }
