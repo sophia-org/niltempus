@@ -3,8 +3,8 @@ let
   hex = n: v: builtins.isString v && builtins.match "[0-9a-f]{${toString n}}" v != null;
   names = [ "konche" "konche-closure" "konche-launcher" "sophia-battery" "sophia-colour-c" "sophia-colour-rs" "sophia-focus-demo" "sophia-network" "sophia-volume" ];
   providers = [ "sophia-battery" "sophia-network" "sophia-volume" ];
-  sdkRs = "b00260dfe7cedf7a6dc37cc7f8195a8f9da3d4cb";
-  sdkC = "fe34192a5e93256d514d8807893a66d93dc0cd10";
+  sdkRs = "141d86edfbf70ad680772233967fb082f265b639";
+  sdkC = "eb74b371e0603c188ad29ec7504cab5147739650";
   source = "git+https://github.com/sophia-org/sophia-desktop-sdk-rs?rev=${sdkRs}#${sdkRs}";
 in {
   inherit names providers sdkRs sdkC;
