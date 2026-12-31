@@ -1,18 +1,7 @@
-{ pkgs, craneLib, lom, bemenu, sdkRs, sdkC, demo }:
+{ pkgs, craneLib, konche, bemenu, sdkRs, sdkC, demo }:
 let
   windows = import ./native-windows.nix {
     inherit pkgs craneLib demo sdkRs sdkC;
-  };
-  bar = craneLib.buildPackage {
-    pname = "lom-pull";
-    version = "0.1.0";
-    src = lom;
-    strictDeps = true;
-    nativeBuildInputs = [ pkgs.pkg-config ];
-    buildInputs = [ pkgs.fontconfig ];
-    cargoExtraArgs = "--locked -p lom --bin lom-pull --features experimental-panel-pull";
-    CARGO_PROFILE_RELEASE_STRIP = "symbols";
-    doCheck = false;
   };
   # Bemenu builds a private Fontconfig index before its first draw.
   # Bound discovery to the faces used by this launcher. A host can have
@@ -43,12 +32,16 @@ in
 pkgs.runCommand "pull-clients" { } ''
   mkdir -p "$out/bin"
   cd "$out/bin"
-  cp ${bar}/bin/lom-pull lom
+  # The bar is a launcher that names Quickshell, its QML and its fonts by store
+  # path. The second file gives the content hash of every path it can reach,
+  # so a review of both covers the code the bar runs.
+  cp ${konche}/bin/konche konche
+  cp ${pkgs.closureInfo { rootPaths = [ konche ]; }}/registration konche-closure
   cp ${menu}/bin/bemenu-sophia .
   ${pkgs.lib.concatMapStringsSep "\n" (name: ''
     cp ${windows.${name}}/bin/${name} .
     test "$(stat -c %s ${name})" -le 16777216
   '') (builtins.attrNames windows)}
-  for file in *; do test -x "$file" && test -s "$file" || exit 1; done
+  for file in *; do test -s "$file" || exit 1; [ "$file" = konche-closure ] || test -x "$file" || exit 1; done
   sha256sum * > ../SHA256SUMS
 ''

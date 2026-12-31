@@ -376,7 +376,7 @@ packages.x86_64-linux = niltempus.lib.pullPackages {
 ```
 
 Use a signed, clean Niltempus revision. Supply full GitHub commit IDs
-for `sophia`, `lom`, `bemenu` and `focus` under sophia-org. Focus comes from
+for `sophia`, `konche`, `bemenu` and `focus` under sophia-org. Focus comes from
 the private `pinentry-sophia` repository. The operator evaluating this
 profile needs GitHub SSH read access. Supply the source NAR hash in SRI
 form as `focusNarHash`. Keep credentials outside the flake and store.
@@ -384,20 +384,21 @@ form as `focusNarHash`. Keep credentials outside the flake and store.
 [The package](../nix/pull.nix) fixes the daily Hagia,
 Kleis and Narthex revisions separately. Sophia must carry both reviewed
 SDK snapshots. Select a Sophia revision with the `sophia-pull-popout`
-package. The bar needs one output and an explicit `position "top"` in
-Lom’s panel configuration. A popout must fit the output, the advertised
+package. The bar is Konche and needs one output. Its executable is a
+launcher that clears the environment, gives the shell an empty home and
+names Quickshell, its QML and its fonts by store path. `konche-closure`
+records the content hash of every store path the launcher can reach, so
+review that file and the launcher together. A popout must fit the output, the advertised
 image and scene budgets and the 1024-pixel limit on each dimension.
 The bar and its popout share one pixel source. A lock dismisses the
 popout and leaves the bar running.
-
-Lom and Focus must lock the same public Rust SDK revision.
 
 1. In the operator flake, build `nix build .#pull-clients`. Review the
    sources and final post-fixup files in `result/bin`. Verify their hashes
    against `result/SHA256SUMS`.
 2. Record the exact reviewed pins independently in `review.nix` as
    `pins` and a `clients` attribute set of lowercase SHA-256 values for
-   `bemenu-sophia`, `lom`, `sophia-colour-c`, `sophia-colour-rs` and
+   `bemenu-sophia`, `konche`, `konche-closure`, `sophia-colour-c`, `sophia-colour-rs` and
    `sophia-focus-demo`. Never have the build approve its own outputs.
    Repeating a review after a pin changes prevents stale approvals.
 3. Build `desktop-pull`, `pull-login` and `pull-default` from the same

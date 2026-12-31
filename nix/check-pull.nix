@@ -2,7 +2,7 @@
 let
   p = import ./pull-review.nix;
   pins = {
-    sophia = p.sdkRs; lom = p.sdkRs; bemenu = p.sdkC; focus = p.sdkRs;
+    sophia = p.sdkRs; konche = p.sdkRs; bemenu = p.sdkC; focus = p.sdkRs;
     focusNarHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   };
   digest = builtins.hashString "sha256" "fixture";
@@ -26,11 +26,11 @@ assert p.validPins pins;
 assert !(accepted {});
 assert !(accepted { review = { inherit pins; clients = {}; }; });
 assert accepted { review = { inherit pins clients; }; };
-assert !(p.validPins (pins // { lom = "master"; }));
+assert !(p.validPins (pins // { konche = "master"; }));
 assert !(p.approved pins null);
-assert !(p.approved pins { pins = pins // { lom = p.sdkC; }; inherit clients; });
+assert !(p.approved pins { pins = pins // { konche = p.sdkC; }; inherit clients; });
 assert check clients;
-assert !(check (clients // { lom = "abc"; }));
+assert !(check (clients // { konche = "abc"; }));
 assert !(check (builtins.removeAttrs clients [ "sophia-focus-demo" ]));
 assert !(check (clients // { extra = digest; }));
 assert locked [ package ];

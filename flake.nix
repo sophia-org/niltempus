@@ -98,7 +98,9 @@
       sdkRevision = (builtins.fromJSON (builtins.readFile "${sdk}/manifest.json")).revision;
       qualified = panel != null;
       host = if qualified then panel.host else if drawHost != null then drawHost else sources.sophia;
-      bar = if qualified then panel.lom else sources.lom;
+      # The matched login runs Konche as its bar. The others run Lom.
+      barName = if pulling then "konche" else "lom";
+      bar = if qualified then panel.lom else sources.${barName};
       sophiaPackage = if pulling then pull.package else if wmTrial != null then wmTrial.package
         else if qualified then panel.package else host.packages.${system}.sophia;
       # Only the paired variant enables the lean frame transaction at login.
@@ -133,7 +135,7 @@
       dockSource = pkgs.writeText "provlita-source" "${revision provlita}\n";
       profile = pkgs.replaceVars profileTemplate ({
         hagia = "${installed}/${wm}";
-        lom = "${installed}/lom";
+        ${barName} = "${installed}/${barName}";
         bemenu = "${installed}/bemenu-sophia";
         kleis = "${installed}/kleis";
       } // lib.optionalAttrs pulling {
@@ -147,7 +149,7 @@
         dockConfig = "/opt/sophia-niltempus-desktop/releases/${releaseId}/share/sophia-niltempus-desktop/provlita.kdl";
       });
       components = {
-        lom = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
+        ${barName} = "${if qualified then bar.packages.${system}.lom-lean else bar.packages.${system}.default}/bin/lom";
         bemenu-sophia = "${bemenu.packages.${system}.bemenu-sophia}/bin/bemenu-sophia";
         kleis = "${kleis.packages.${system}.default}/bin/kleis";
       } // lib.optionalAttrs pulling (lib.genAttrs pull.names
@@ -187,7 +189,7 @@
         chmod 0755 check/policy-checker
         sed -E \
           -e "s|${installed}/${wm}|${wmBinary}|" \
-          -e "s|${installed}/lom|${components.lom}|" \
+          -e "s|${installed}/${barName}|${components.${barName}}|" \
           -e "s|${installed}/bemenu-sophia|${components.bemenu-sophia}|" \
           -e "s|${installed}/kleis|${components.kleis}|g" \
           ${lib.optionalString pulling (lib.concatMapStringsSep " "
@@ -229,7 +231,8 @@
           ${lib.optionalString pulling "--file=bin/sophia-pull-login=${verifier}/bin/login"} \
           ${lib.optionalString pulling (lib.concatMapStringsSep " "
             (name: "--file=target/release/${name}=${components.${name}}") windows)} \
-          --file=target/release/lom=${components.lom} \
+          --file=target/release/${barName}=${components.${barName}} \
+          ${lib.optionalString pulling "--file=target/release/konche-closure=${components.konche-closure}"} \
           --file=target/release/bemenu-sophia=${components.bemenu-sophia} \
           --file=target/release/kleis=${components.kleis} \
           ${lib.optionalString withDock ''--file=target/release/provlita=${components.provlita}''} \

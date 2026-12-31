@@ -6,7 +6,7 @@ let
   github = name: rev: builtins.getFlake "github:sophia-org/${name}/${rev}";
   sources = {
     sophia = github "sophia" pins.sophia;
-    lom = github "lom" pins.lom;
+    konche = github "konche" pins.konche;
     bemenu = github "bemenu" pins.bemenu;
     hagia = github "hagia" "f969e7b0ac30a47d696fc7d727038626734fc068";
     kleis = github "kleis" "192c6cb43c03d032df0f2423a52d96ade048fb86";
@@ -28,11 +28,11 @@ let
     "${base}/source";
   lock = src: (builtins.fromTOML (builtins.readFile "${src}/Cargo.lock")).package;
   clients =
-    assert policy.locked [ "sophia-shell-client" "sophia-service-client" ] (lock sources.lom);
     assert policy.locked [ "sophia-application-client" ] (lock demo);
     import ./pull-clients.nix {
       inherit pkgs craneLib;
-      inherit (sources) lom bemenu;
+      inherit (sources) bemenu;
+      konche = sources.konche.packages.${system}.konche;
       demo = demo.outPath;
       sdkRs = sdk "rust" "rs" policy.sdkRs;
       sdkC = sdk "c" "c" policy.sdkC;

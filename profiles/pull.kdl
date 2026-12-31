@@ -48,7 +48,7 @@ shell {
     enabled #true
     content #true
     content-input #true
-    panel 24
+    panel 26
     gpu denied
 }
 shortcut {
@@ -292,11 +292,10 @@ session {
     terminal "terminal"
     browser "brave-origin"
     shell-component "panel" "bar" {
-        executable "@lom@"
+        executable "@konche@"
         transport "9p2000.L"
-        config "/home/niltempus/.config/lom/config.kdl"
         gpu "denied"
-        reservation "top" 24
+        reservation "top" 26
     }
     shell-component "menu" "application-launcher" {
         executable "@bemenu@"
