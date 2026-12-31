@@ -8,9 +8,9 @@ let
     sophia = github "sophia" pins.sophia;
     lom = github "lom" pins.lom;
     bemenu = github "bemenu" pins.bemenu;
-    hagia = github "hagia" "f969e7b0ac30a47d696fc7d727038626734fc068";
-    kleis = github "kleis" "192c6cb43c03d032df0f2423a52d96ade048fb86";
-    narthex = github "narthex" "0d960d7c6de9cde791a588cbc3ea523a317ba8fb";
+    hagia = github "hagia" "eb3697707787f207d4a9a062618dc0c77e5a95fa";
+    kleis = github "kleis" "a122e3339060ea95677e8247d1e418fed32a8a1c";
+    narthex = github "narthex" "90402cb28e7fa965448613394d2ed905b4d79270";
   };
   demo = builtins.fetchTree {
     type = "git";

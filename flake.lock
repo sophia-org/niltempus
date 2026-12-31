@@ -93,11 +93,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791930048,
-        "narHash": "sha256-WMYIsK2vE1udYDrnhSO67GfZ0jQVvjZkLBoYYb3e4Ns=",
+        "lastModified": 1798734549,
+        "narHash": "sha256-cvaiIxDcvAbprouiYSmLapxHzR8ZEYNl9NjcmjKPMpw=",
         "owner": "sophia-org",
         "repo": "hagia",
-        "rev": "2ba92d984d0317ced163c1137d9641fddfce226d",
+        "rev": "eb3697707787f207d4a9a062618dc0c77e5a95fa",
         "type": "github"
       },
       "original": {
@@ -114,11 +114,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792551251,
-        "narHash": "sha256-Bt03aiBZjipriVIW26rt/kWPuDcpsKYHhgctQbtNiDc=",
+        "lastModified": 1798733918,
+        "narHash": "sha256-esDduDjK7U3OLY0I4JorBCcJN8ME5L7WAY6EDP3MImA=",
         "owner": "sophia-org",
         "repo": "kleis",
-        "rev": "0907d29e2b82b686544a0bccf3a3461222b647b1",
+        "rev": "a122e3339060ea95677e8247d1e418fed32a8a1c",
         "type": "github"
       },
       "original": {
@@ -158,11 +158,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791780538,
-        "narHash": "sha256-MRMhiB6y5X+9YemgfO09omr1hsvqlZX794UOizHTVwY=",
+        "lastModified": 1798733920,
+        "narHash": "sha256-uEP4t4+AJqpe2YVvu4wn8CB+Db4na+UjYPqTUbPdIj8=",
         "owner": "sophia-org",
         "repo": "narthex",
-        "rev": "11eb0332859ed0e0b9244dd3ddafcea70c2b1b6e",
+        "rev": "90402cb28e7fa965448613394d2ed905b4d79270",
         "type": "github"
       },
       "original": {
