@@ -1,4 +1,4 @@
-{ pkgs, craneLib, konche, bemenu, sdkRs, sdkC, demo }:
+{ pkgs, craneLib, konche, bemenu, sdkRs, sdkC, demo, services }:
 let
   windows = import ./native-windows.nix {
     inherit pkgs craneLib demo sdkRs sdkC;
@@ -27,6 +27,15 @@ let
     '';
     installPhase = "install -Dm755 bemenu-sophia-pull $out/bin/bemenu-sophia";
   });
+  providers = craneLib.buildPackage {
+    pname = "sophia-services";
+    version = "0.1.0";
+    src = services;
+    strictDeps = true;
+    cargoExtraArgs = "--locked --bin sophia-battery --bin sophia-network --bin sophia-volume";
+    CARGO_PROFILE_RELEASE_STRIP = "symbols";
+    doCheck = false;
+  };
 in
 # Collect final post-fixup bytes for review independently of Session.
 pkgs.runCommand "pull-clients" { } ''
@@ -38,6 +47,7 @@ pkgs.runCommand "pull-clients" { } ''
   cp ${konche}/bin/konche konche
   cp ${pkgs.closureInfo { rootPaths = [ konche ]; }}/registration konche-closure
   cp ${menu}/bin/bemenu-sophia .
+  cp ${providers}/bin/* .
   ${pkgs.lib.concatMapStringsSep "\n" (name: ''
     cp ${windows.${name}}/bin/${name} .
     test "$(stat -c %s ${name})" -le 16777216

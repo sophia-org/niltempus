@@ -119,7 +119,7 @@
       installed = "/opt/sophia-niltempus-desktop/releases/${releaseId}/target/release";
       verifier = import ./nix/pull-login.nix { inherit pkgs; }
         "/opt/sophia-niltempus-desktop/releases/${releaseId}";
-      windows = [ "sophia-focus-demo" "sophia-colour-c" "sophia-colour-rs" ];
+      windows = [ "sophia-focus-demo" "sophia-colour-c" "sophia-colour-rs" ] ++ pull.providers or [];
       profileTemplate = if pulling then ./profiles/pull.kdl else if withDock then pkgs.writeText "desktop-dock.kdl"
         (builtins.replaceStrings [ "    application-catalog \"installed\"" ] [ ''
             shell-component "dock" "dock" {
@@ -142,6 +142,9 @@
         focusDemo = "${installed}/sophia-focus-demo";
         colourC = "${installed}/sophia-colour-c";
         colourRs = "${installed}/sophia-colour-rs";
+        batteryProvider = "${installed}/sophia-battery";
+        networkProvider = "${installed}/sophia-network";
+        volumeProvider = "${installed}/sophia-volume";
         DEFAULT_AUDIO_SINK = null;
         DEFAULT_AUDIO_SOURCE = null;
       } // lib.optionalAttrs withDock {

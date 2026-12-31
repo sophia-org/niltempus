@@ -291,12 +291,18 @@ session {
     application "colour-rs" { exec "@colourRs@" "--native"; }
     terminal "terminal"
     browser "brave-origin"
+    // The bar reads these and can change none of them. Without a battery or a
+    // sound server its icon is hidden. It has no network of its own.
+    service-provider "power" "battery" { executable "@batteryProvider@"; }
+    service-provider "sound" "volume" { executable "@volumeProvider@"; }
+    service-provider "link" "network" { executable "@networkProvider@"; }
     shell-component "panel" "bar" {
         executable "@konche@"
         transport "9p2000.L"
         config "/home/niltempus/.config/konche/settings"
         gpu "denied"
         reservation "top" 26
+        services "battery" "volume" "network"
     }
     shell-component "menu" "application-launcher" {
         executable "@bemenu@"

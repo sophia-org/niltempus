@@ -399,7 +399,8 @@ popout and leaves the bar running.
 2. Record the exact reviewed pins independently in `review.nix` as
    `pins` and a `clients` attribute set of lowercase SHA-256 values for
    `bemenu-sophia`, `konche`, `konche-closure`, `sophia-colour-c`, `sophia-colour-rs` and
-   `sophia-focus-demo`. Never have the build approve its own outputs.
+   `sophia-focus-demo`, and for the providers `sophia-battery`,
+   `sophia-network` and `sophia-volume`. Never have the build approve its own outputs.
    Repeating a review after a pin changes prevents stale approvals.
 3. Build `desktop-pull`, `pull-login` and `pull-default` from the same
    reviewed inputs. The release checks the client bytes before and after

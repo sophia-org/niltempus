@@ -18,6 +18,14 @@ let
     rev = pins.focus;
     narHash = pins.focusNarHash;
   };
+  # Session starts these to read the host for the bar, which cannot.
+  services = builtins.fetchTree {
+    type = "github";
+    owner = "sophia-org";
+    repo = "sophia-services";
+    rev = "8ae67d66485089f6367241c9dcbb119f4b95aa06";
+    narHash = "sha256-isq8VLEUzaUnqgah8sE8/r17jAxUzYJzAC2D25EUAPw=";
+  };
   # Sophia's importers already checked these complete upstream trees.
   sdk = language: suffix: revision:
     let
@@ -34,12 +42,13 @@ let
       inherit (sources) bemenu;
       konche = sources.konche.packages.${system}.konche;
       demo = demo.outPath;
+      services = services.outPath;
       sdkRs = sdk "rust" "rs" policy.sdkRs;
       sdkC = sdk "c" "c" policy.sdkC;
     };
   pull = {
     inherit clients;
-    inherit (policy) names;
+    inherit (policy) names providers;
     identity = "pull-v1-" + builtins.hashString "sha256" (builtins.toJSON review);
     manifest = pkgs.writeText "reviewed-pull-clients" (builtins.concatStringsSep ""
       (map (name: "${review.clients.${name}}  ${name}\n") policy.names));
@@ -50,7 +59,7 @@ let
     });
   };
   desktop = assert pkgs.lib.assertMsg (policy.approved pins review)
-    "Supply all five independently reviewed hashes for these exact pull inputs";
+    "Supply all the independently reviewed hashes for these exact pull inputs";
     desktopFor { inherit sources pull; };
 in
 assert policy.validPins pins;
