@@ -81,6 +81,11 @@ shortcut {
     bind "XF86AudioRaiseVolume" label="Volume up" group="Media" while-locked=#true repeat=#true { exec "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     bind "XF86AudioLowerVolume" label="Volume down" group="Media" while-locked=#true repeat=#true { exec "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     bind "XF86AudioMute" label="Mute" group="Media" while-locked=#true { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    // The same three for a keyboard without media keys. One step for each
+    // press, and not on the lock screen: Sophia allows both only for media keys.
+    bind Super+Alt+Up label="Volume up" group="Media" { exec "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    bind Super+Alt+Down label="Volume down" group="Media" { exec "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    bind Super+Alt+m label="Mute" group="Media" { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     bind "XF86AudioMicMute" label="Mute microphone" group="Media" { exec "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
     bind "XF86MonBrightnessUp" label="Brighter" group="Media" while-locked=#true repeat=#true { exec "brightnessctl" "set" "5%+"; }
     bind "XF86MonBrightnessDown" label="Darker" group="Media" while-locked=#true repeat=#true { exec "brightnessctl" "set" "5%-"; }
@@ -294,7 +299,7 @@ session {
     application "sound" { exec "/usr/bin/pipewire"; }
     terminal "terminal"
     browser "brave-origin"
-    // The bar reads these and can change none of them. Without a battery or a
+    // The bar reads these and can change only the volume. Without a battery or a
     // sound server its icon is hidden. It has no network of its own.
     service-provider "power" "battery" { executable "@batteryProvider@"; }
     service-provider "sound" "volume" { executable "@volumeProvider@"; }
@@ -306,6 +311,7 @@ session {
         gpu "denied"
         reservation "top" 26
         services "battery" "volume" "network"
+        service-actions "volume"
     }
     shell-component "menu" "application-launcher" {
         executable "@bemenu@"
