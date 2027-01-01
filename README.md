@@ -78,13 +78,18 @@ session {
 }
 ```
 
-The image is a PNG, JPEG or SVG with its full path. `fill` is the default and
-crops to cover the screen, `fit` shows the whole image with the colour around
-it, and `stretch` distorts it. Saving the file applies it, and removing it
-brings the desktop's own picture back. If the file has a mistake, the last good
-picture stays. After changing only the image file, press Ctrl+Alt+R to read it
-again. The file must be a regular file of yours that no one else can write to,
-not a symbolic link.
+Give the image by its full path. It can be a PNG, JPEG, WebP, binary PPM (P6)
+or a still SVG drawing. An SVG with text, filters, masks, patterns or embedded
+images is not shown. `fill` is the default and crops to cover the screen,
+`fit` shows the whole image with the colour around it, and `stretch` distorts
+it.
+
+Saving the file applies it. To get the desktop's own picture back, remove only
+the `wallpaper` lines and leave the rest of the file. If the file has a mistake
+in it, the previous setting stays. If the file is right but the new image
+cannot be read, you may see only the colour. After changing only the image
+file, press Ctrl+Alt+R to read it again. `desktop.kdl` must be a regular file of
+yours that no one else can write to, not a symbolic link.
 
 `"*"` means every monitor. To set one monitor, use its name, such as `"DP-2"`,
 or its graphics card and name, such as `"pci-0000:03:00.0/DP-2"`. For each
