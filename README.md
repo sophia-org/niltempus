@@ -80,7 +80,11 @@ session {
 
 The image is a PNG, JPEG or SVG with its full path. `fill` is the default and
 crops to cover the screen, `fit` shows the whole image with the colour around
-it, and `stretch` distorts it. Press Ctrl+Alt+R to apply a change.
+it, and `stretch` distorts it. Saving the file applies it, and removing it
+brings the desktop's own picture back. If the file has a mistake, the last good
+picture stays. After changing only the image file, press Ctrl+Alt+R to read it
+again. The file must be a regular file of yours that no one else can write to,
+not a symbolic link.
 
 `"*"` means every monitor. To set one monitor, use its name, such as `"DP-2"`,
 or its graphics card and name, such as `"pci-0000:03:00.0/DP-2"`. For each
