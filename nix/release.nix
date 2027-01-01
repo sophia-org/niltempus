@@ -2,7 +2,7 @@
 # review its files, then write their hashes here. A build never approves itself.
 {
   pins = {
-    sophia = "39c4d44fdbac07d750234dc6fafb7680b0a8d459";
+    sophia = "393810dac8f2d8dd0dfd8f00540978a4df6aeb40";
     konche = "985dd2fe11a1fc1e6129bf8e841e5b7a1fefd216";
     focus = "3c7a5ab4e339130ef5ae7d5ef77d1ff07c181aff";
     focusNarHash = "sha256-LlJFY1l49wWqbMJWATUerIrfeEfPbbR0Vnq1FY5RVSE=";
@@ -10,7 +10,7 @@
   # The pins again, written out: a changed pin has no review until its files have one.
   review = {
     pins = {
-      sophia = "39c4d44fdbac07d750234dc6fafb7680b0a8d459";
+      sophia = "393810dac8f2d8dd0dfd8f00540978a4df6aeb40";
       konche = "985dd2fe11a1fc1e6129bf8e841e5b7a1fefd216";
       focus = "3c7a5ab4e339130ef5ae7d5ef77d1ff07c181aff";
       focusNarHash = "sha256-LlJFY1l49wWqbMJWATUerIrfeEfPbbR0Vnq1FY5RVSE=";
